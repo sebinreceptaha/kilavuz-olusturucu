@@ -14,6 +14,7 @@ export interface GuideStep {
   image: Blob
   box: Box | null // gorsel boyutuna oranla, 0-1 arasi
   redactions: Box[]
+  needsCheck: boolean // tiklama yeri bulunamadi
   title: string
   description: string
 }

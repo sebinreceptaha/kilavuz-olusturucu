@@ -15,6 +15,11 @@ export function insertByTime<T extends { timestamp: number }>(items: T[], item: 
   return items.toSpliced(index < 0 ? items.length : index, 0, item)
 }
 
+// Kutuyu tasimak ya da kaldirmak, "kontrol edin" uyarisini kapatir
+export function applyChanges<T extends { needsCheck: boolean }>(step: T, changes: Partial<T>): T {
+  return { ...step, ...changes, ...('box' in changes ? { needsCheck: false } : {}) }
+}
+
 export function boxFromDrag(a: Point, b: Point): Box {
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) }
 }

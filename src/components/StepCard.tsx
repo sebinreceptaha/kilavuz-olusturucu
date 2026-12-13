@@ -23,7 +23,7 @@ const position = (box: Box) => ({
   height: percent(box.height),
 })
 
-const button = 'rounded border px-2 py-1 text-sm hover:bg-gray-100 disabled:opacity-40'
+const button = 'rounded border px-2 py-1 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40'
 
 function pointIn(e: PointerEvent<HTMLElement>) {
   const rect = e.currentTarget.getBoundingClientRect()
@@ -75,7 +75,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete }: Pro
         {(['box', 'redact'] as const).map((value) => (
           <button
             key={value}
-            className={`${button} ${mode === value ? 'bg-gray-800 text-white hover:bg-gray-800' : ''}`}
+            className={`${button} ${mode === value ? 'bg-gray-800 text-white hover:bg-gray-800 dark:bg-gray-200 dark:text-black dark:hover:bg-gray-200' : ''}`}
             aria-pressed={mode === value}
             onClick={() => setMode(value)}
           >
@@ -87,12 +87,13 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete }: Pro
             Kutuyu kaldır
           </button>
         )}
-        {step.redactions.length > 0 && (
-          <button className={button} onClick={() => onChange({ redactions: step.redactions.slice(0, -1) })}>
-            Son kapatmayı geri al
-          </button>
-        )}
       </div>
+
+      {step.needsCheck && (
+        <p className="mb-2 text-amber-700 dark:text-amber-400">
+          Tıklanan yer bulunamadı. Doğru yere tıklayın ya da kutu gerekmiyorsa olduğu gibi bırakın.
+        </p>
+      )}
 
       <div
         className="relative cursor-crosshair touch-none select-none"
@@ -110,7 +111,15 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete }: Pro
       >
         <img src={step.url} alt={`Adım ${index + 1}`} className="w-full rounded border" draggable={false} />
         {step.redactions.map((box, i) => (
-          <div key={i} className="absolute bg-black" style={position(box)} />
+          <button
+            key={i}
+            className="absolute cursor-pointer bg-black"
+            style={position(box)}
+            aria-label={`${i + 1}. kapatmayı kaldır`}
+            title="Kaldırmak için tıklayın"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => onChange({ redactions: step.redactions.filter((_, other) => other !== i) })}
+          />
         ))}
         {mode === 'redact' && drag && <div className="absolute bg-black/70" style={position(drag.box)} />}
         {shownBox && <div className="absolute border-4 border-red-600" style={position(shownBox)} />}

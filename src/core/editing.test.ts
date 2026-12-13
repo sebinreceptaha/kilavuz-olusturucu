@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { boxFromDrag, boxAt, insertByTime, move } from './editing'
+import { applyChanges, boxFromDrag, boxAt, insertByTime, move } from './editing'
 
 test('adimi yukari ve asagi tasir, sinir disina cikmaz', () => {
   expect(move(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c'])
@@ -24,4 +24,11 @@ test('tiklanan yere ortalanan kutu goruntunun disina tasmaz', () => {
   const size = { width: 0.25, height: 0.25 }
   expect(boxAt({ x: 0.5, y: 0.5 }, size)).toEqual({ x: 0.375, y: 0.375, ...size })
   expect(boxAt({ x: 0, y: 1 }, size)).toEqual({ x: 0, y: 0.75, ...size })
+})
+
+test('kutuya dokunmak kontrol uyarisini kaldirir', () => {
+  const step = { needsCheck: true, box: null as object | null, title: '' }
+  expect(applyChanges(step, { title: 'a' }).needsCheck).toBe(true)
+  expect(applyChanges(step, { box: { x: 0, y: 0, width: 1, height: 1 } }).needsCheck).toBe(false)
+  expect(applyChanges(step, { box: null }).needsCheck).toBe(false)
 })

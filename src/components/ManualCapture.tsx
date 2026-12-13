@@ -22,7 +22,7 @@ export function ManualCapture({ file, onCapture }: { file: File; onCapture: (ima
     <details className="mt-4 rounded-lg border p-4">
       <summary className="cursor-pointer font-semibold">Videodan elle adım ekle</summary>
       <video ref={video} controls muted className="mt-3 w-full" />
-      <button className="mt-2 rounded border px-3 py-1 hover:bg-gray-100" onClick={capture}>
+      <button className="mt-2 rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-700" onClick={capture}>
         Bu anı adım olarak ekle
       </button>
     </details>

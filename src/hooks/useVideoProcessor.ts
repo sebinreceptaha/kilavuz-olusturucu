@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { insertByTime, move } from '../core/editing'
+import { applyChanges, insertByTime, move } from '../core/editing'
 import { extractFrames } from '../core/frameExtractor'
 import { frameTimes } from '../core/frameTimes'
 import type { DetectedStep } from '../core/stepDetector'
@@ -8,6 +8,7 @@ import type { DetectorRequest } from '../workers/detector.worker'
 
 const FPS = 2
 const ANALYSIS_WIDTH = 960
+const LONG_VIDEO_SECONDS = 600
 
 export type ViewStep = GuideStep & { url: string }
 
@@ -17,7 +18,12 @@ function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   )
 }
 
-async function buildSteps(file: Blob, signal: AbortSignal, onProgress: (text: string) => void): Promise<ViewStep[]> {
+async function buildSteps(
+  file: Blob,
+  signal: AbortSignal,
+  onProgress: (text: string) => void,
+  onLongVideo: () => void,
+): Promise<ViewStep[]> {
   const worker = new Worker(new URL('../workers/detector.worker.ts', import.meta.url), { type: 'module' })
   const send = (message: DetectorRequest, transfer: Transferable[] = []) => worker.postMessage(message, transfer)
   try {
@@ -25,7 +31,11 @@ async function buildSteps(file: Blob, signal: AbortSignal, onProgress: (text: st
     const context = analysis.getContext('2d', { willReadFrequently: true })!
     let done = 0
 
-    for await (const frame of extractFrames(file, (duration) => frameTimes(duration, FPS), signal)) {
+    const pickTimes = (duration: number) => {
+      if (duration > LONG_VIDEO_SECONDS) onLongVideo()
+      return frameTimes(duration, FPS)
+    }
+    for await (const frame of extractFrames(file, pickTimes, signal)) {
       const width = Math.min(ANALYSIS_WIDTH, frame.canvas.width)
       const height = Math.round((frame.canvas.height / frame.canvas.width) * width)
       if (analysis.width !== width) analysis.width = width
@@ -69,6 +79,7 @@ async function buildSteps(file: Blob, signal: AbortSignal, onProgress: (text: st
         height: step.box.height / analysis.height,
       },
       redactions: [],
+      needsCheck: !step.box,
       title: '',
       description: '',
     }))
@@ -81,6 +92,7 @@ export function useVideoProcessor() {
   const [steps, setSteps] = useState<ViewStep[]>([])
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
+  const [warning, setWarning] = useState('')
   const [video, setVideo] = useState<File | null>(null) // analizi biten video
   const controller = useRef<AbortController>(null)
 
@@ -92,11 +104,17 @@ export function useVideoProcessor() {
     setSteps([])
     setVideo(null)
     setError('')
+    setWarning('')
     setProgress('Video açılıyor')
     try {
-      const result = await buildSteps(file, current.signal, (text) => {
-        if (!current.signal.aborted) setProgress(text)
-      })
+      const result = await buildSteps(
+        file,
+        current.signal,
+        (text) => {
+          if (!current.signal.aborted) setProgress(text)
+        },
+        () => setWarning('Video 10 dakikadan uzun, işlem yavaş olabilir.'),
+      )
       if (current.signal.aborted) return
       setSteps(result)
       setVideo(file)
@@ -109,7 +127,7 @@ export function useVideoProcessor() {
   }
 
   function update(id: string, changes: Partial<ViewStep>) {
-    setSteps((all) => all.map((step) => (step.id === id ? { ...step, ...changes } : step)))
+    setSteps((all) => all.map((step) => (step.id === id ? applyChanges(step, changes) : step)))
   }
 
   function reorder(index: number, delta: -1 | 1) {
@@ -130,11 +148,12 @@ export function useVideoProcessor() {
       url: URL.createObjectURL(image),
       box: null,
       redactions: [],
+      needsCheck: false,
       title: '',
       description: '',
     }
     setSteps((all) => insertByTime(all, step))
   }
 
-  return { steps, video, progress, error, process, update, reorder, remove, addManual }
+  return { steps, video, progress, error, warning, process, update, reorder, remove, addManual }
 }

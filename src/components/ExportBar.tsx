@@ -55,7 +55,7 @@ export function ExportBar({ steps }: { steps: GuideStep[] }) {
         onChange={(e) => setTitle(e.target.value)}
       />
       <button
-        className="rounded bg-gray-800 px-4 py-2 text-white disabled:opacity-40"
+        className="rounded bg-gray-800 px-4 py-2 text-white disabled:opacity-40 dark:bg-gray-200 dark:text-black"
         disabled={busy || steps.length === 0}
         onClick={handleClick}
       >

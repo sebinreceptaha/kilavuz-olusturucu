@@ -1,7 +1,7 @@
 export function VideoDropzone({ onFile }: { onFile: (file: File) => void }) {
   return (
     <label
-      className="block cursor-pointer rounded-lg border-2 border-dashed border-gray-400 p-10 text-center hover:bg-gray-50"
+      className="block cursor-pointer rounded-lg border-2 border-dashed border-gray-400 p-10 text-center hover:bg-gray-50 dark:hover:bg-gray-800"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
