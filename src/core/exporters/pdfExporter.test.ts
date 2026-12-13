@@ -16,8 +16,9 @@ test('tek adim tek sayfa', () => {
   expect(pages([step])).toBe(1)
 })
 
-test('sigmayan adim yeni sayfaya gecer', () => {
-  expect(pages([step, step, step])).toBe(3)
+test('sayfaya iki adim sigar', () => {
+  expect(pages([step, step])).toBe(1)
+  expect(pages([step, step, step])).toBe(2)
 })
 
 test('cok uzun aciklama sonraki sayfaya tasar', () => {

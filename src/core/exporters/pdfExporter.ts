@@ -16,7 +16,7 @@ export interface PdfFonts {
 const PAGE = { width: 210, height: 297 } // A4, mm
 const MARGIN = 15
 const CONTENT = PAGE.width - 2 * MARGIN
-const MAX_IMAGE_HEIGHT = 160
+const MAX_IMAGE_HEIGHT = 102 // sayfaya iki adim sigar
 const LINE = 6
 
 export function buildPdf(title: string, steps: PdfStep[], fonts: PdfFonts): jsPDF {
