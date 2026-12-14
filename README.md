@@ -66,7 +66,12 @@ flowchart LR
 ## Doğruluk
 
 Eşikler şimdiye kadar **tek bir kayıt** üzerinde ayarlandı (38 sn, 1286x978, Windows 11):
-13 adım üretildi, yaklaşık 8'inde kutu doğru yerdeydi. Farklı bilgisayar ve ölçeklerde henüz ölçülmedi.
+tekrarlanabilir biçimde 14 adım üretiyor, yaklaşık 8-9'unda kutu doğru yerdeydi. Farklı bilgisayar ve ölçeklerde henüz ölçülmedi.
+
+Önceden aynı video art arda verildiğinde 13-16 arasında değişen sayıda adım çıkıyordu:
+sebebi, kare yakalamanın bazen videodaki bir önceki kareyi almasıydı. `frameExtractor.ts`
+artık gerçek karenin çizilmeye hazır olduğu anı (`requestVideoFrameCallback`) bekliyor;
+bu haliyle aynı video 3 denemede birebir aynı kareleri veriyor.
 
 ## Yol haritası
 

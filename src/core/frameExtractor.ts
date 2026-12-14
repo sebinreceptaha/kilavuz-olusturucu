@@ -21,10 +21,35 @@ function once(video: HTMLVideoElement, event: string): Promise<void> {
   })
 }
 
+const FRAME_READY_TIMEOUT = 100 // ms, yavas bilgisayarlarda rVFC hic atesenmezse buna duser
+
+function supportsFrameCallback(video: HTMLVideoElement): video is HTMLVideoElement & {
+  requestVideoFrameCallback: (cb: VideoFrameRequestCallback) => number
+} {
+  return 'requestVideoFrameCallback' in video
+}
+
+// 'seeked' olayindan sonra bile dekodlanmis kare canvas'a cizilmeye hazir olmayabilir;
+// gercekte boyanan kareyi bekleriz, yoksa bir onceki kare yanlislikla yakalanir.
+function frameReady(video: HTMLVideoElement): Promise<void> {
+  if (!supportsFrameCallback(video)) return Promise.resolve()
+  return new Promise((resolve) => {
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      resolve()
+    }
+    video.requestVideoFrameCallback(finish)
+    setTimeout(finish, FRAME_READY_TIMEOUT)
+  })
+}
+
 async function seek(video: HTMLVideoElement, time: number) {
   const seeked = once(video, 'seeked')
   video.currentTime = time
   await seeked
+  await frameReady(video)
 }
 
 export async function* extractFrames(
