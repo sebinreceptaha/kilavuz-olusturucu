@@ -196,7 +196,8 @@ export function useVideoProcessor() {
   }
 
   function remove(step: ViewStep) {
-    URL.revokeObjectURL(step.url)
+    // url hemen iptal edilmez: adim gecmiste (geri al) hala referans edilebilir,
+    // yalnizca yeni bir video yuklenince (gecmis sifirlanirken) topluca iptal edilir
     commit(steps.filter((other) => other.id !== step.id))
   }
 

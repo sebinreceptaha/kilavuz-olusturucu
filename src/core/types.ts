@@ -12,7 +12,7 @@ export type AnnotationColor = 'red' | 'yellow' | 'green' | 'blue' | 'black' | 'w
 export type Annotation =
   | { id: string; kind: 'box' | 'circle'; color: AnnotationColor; box: Box }
   | { id: string; kind: 'line' | 'arrow'; color: AnnotationColor; start: Point; end: Point }
-  | { id: string; kind: 'text'; color: AnnotationColor; point: Point; text: string }
+  | { id: string; kind: 'text'; color: AnnotationColor; point: Point; text: string; size: number }
   | { id: string; kind: 'redact'; box: Box } // piksellere islenir, renk secilemez
 
 export type StepSource = 'auto' | 'manual' | 'marker' // 'marker' V2 kayit programindan gelecek

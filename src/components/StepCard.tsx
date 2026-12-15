@@ -40,6 +40,7 @@ const COLOR_LABELS: Record<AnnotationColor, string> = {
 }
 const DEFAULT_SIZE = { width: 0.08, height: 0.06 }
 const MIN_DRAG = 0.01
+const TEXT_HANDLE_K = 0.05
 
 const ARROWHEAD_LENGTH = 0.035
 const ARROWHEAD_ANGLE = Math.PI / 7
@@ -58,13 +59,20 @@ function arrowheadWings(start: Point, end: Point) {
   }))
 }
 
+const clamp01 = (value: number) => Math.min(Math.max(value, 0), 1)
+const clampPoint = (p: Point): Point => ({ x: clamp01(p.x), y: clamp01(p.y) })
+const clampBox = (b: Box): Box => ({ ...b, x: clamp01(b.x), y: clamp01(b.y) })
+
 const percent = (value: number) => `${value * 100}%`
 const boxStyle = (box: Box) => ({ left: percent(box.x), top: percent(box.y), width: percent(box.width), height: percent(box.height) })
 
 function pointIn(e: PointerEvent<HTMLElement>): Point {
   const rect = e.currentTarget.getBoundingClientRect()
-  const clamp = (value: number) => Math.min(Math.max(value, 0), 1)
-  return { x: clamp((e.clientX - rect.left) / rect.width), y: clamp((e.clientY - rect.top) / rect.height) }
+  return clampPoint({ x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height })
+}
+
+function moved(a: Point, b: Point): boolean {
+  return Math.abs(a.x - b.x) > MIN_DRAG || Math.abs(a.y - b.y) > MIN_DRAG
 }
 
 const iconButton =
@@ -121,6 +129,23 @@ function GripIcon() {
   )
 }
 
+function SmallDeleteButton({ x, y, onClick }: { x: number; y: number; onClick: () => void }) {
+  return (
+    <button
+      className="absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-zinc-900 text-white shadow hover:bg-red-600"
+      style={{ left: percent(x), top: percent(y) }}
+      aria-label="Sil"
+      title="Sil"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={onClick}
+    >
+      <svg viewBox="0 0 24 24" className="h-3 w-3" aria-hidden="true">
+        <path fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
+  )
+}
+
 // surukleme sirasinda tutulan nokta: box/circle/redact/kirpma icin kose-kose,
 // cizgi/ok icin uc uca
 interface Drag {
@@ -135,13 +160,29 @@ interface HandleDrag {
   current: Point
 }
 
+// var olan bir sekli secip tasima/yeniden boyutlandirma surukleme durumu
+type EditDrag =
+  | { target: 'box'; id: string; origin: Box; start: Point; current: Point }
+  | { target: 'box-resize'; id: string; anchor: Point; current: Point }
+  | { target: 'line'; id: string; origin: { start: Point; end: Point }; start: Point; current: Point }
+  | { target: 'line-endpoint'; id: string; which: 'start' | 'end'; current: Point }
+  | { target: 'text'; id: string; wasSelected: boolean; origin: Point; start: Point; current: Point }
+  | { target: 'text-resize'; id: string; origin: Point; current: Point }
+
 export function StepCard({ step, index, count, onChange, onMove, onDelete, onDragStart, onDragOver, onDrop }: Props) {
-  const [mode, setMode] = useState<Kind>('box')
+  const [mode, setModeRaw] = useState<Kind>('box')
   const [color, setColor] = useState<AnnotationColor>('red')
   const [drag, setDrag] = useState<Drag | null>(null)
   const [handleDrag, setHandleDrag] = useState<HandleDrag | null>(null)
+  const [editDrag, setEditDrag] = useState<EditDrag | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
   const [editingText, setEditingText] = useState<{ id: string; value: string } | null>(null)
   const [downloading, setDownloading] = useState(false)
+
+  function setMode(value: Kind) {
+    setSelected(null)
+    setModeRaw(value)
+  }
 
   async function handleDownload() {
     setDownloading(true)
@@ -159,10 +200,21 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
 
   function removeAnnotation(id: string) {
     onChange({ annotations: step.annotations.filter((a) => a.id !== id) })
+    if (selected === id) setSelected(null)
+  }
+
+  function updateAnnotation(id: string, transform: (a: Annotation) => Annotation) {
+    onChange({ annotations: step.annotations.map((a) => (a.id === id ? transform(a) : a)) })
+  }
+
+  function clearAll() {
+    onChange({ annotations: [], crop: null })
+    setSelected(null)
   }
 
   function startDraw(e: PointerEvent<HTMLElement>) {
     if (e.button !== 0) return
+    setSelected(null)
     // tarayicinin varsayilan odak davranisi az sonra olusacak metin kutusunu
     // hemen blur edip siler; bunu engeller
     e.preventDefault()
@@ -170,7 +222,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
     const start = pointIn(e)
     if (mode === 'text') {
       const id = crypto.randomUUID()
-      addAnnotation({ id, kind: 'text', color, point: start, text: '' })
+      addAnnotation({ id, kind: 'text', color, point: start, text: '', size: 1 })
       setEditingText({ id, value: '' })
       return
     }
@@ -178,11 +230,60 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
   }
 
   function moveDraw(e: PointerEvent<HTMLElement>) {
-    if (drag) setDrag({ ...drag, current: pointIn(e) })
-    else if (handleDrag) setHandleDrag({ ...handleDrag, current: pointIn(e) })
+    const current = pointIn(e)
+    if (drag) setDrag({ ...drag, current })
+    else if (handleDrag) setHandleDrag({ ...handleDrag, current })
+    else if (editDrag) setEditDrag({ ...editDrag, current })
+  }
+
+  function finishEditDrag() {
+    if (!editDrag) return
+    const d = editDrag
+    if (d.target === 'box') {
+      if (moved(d.start, d.current)) {
+        const dx = d.current.x - d.start.x
+        const dy = d.current.y - d.start.y
+        const box = clampBox({ ...d.origin, x: d.origin.x + dx, y: d.origin.y + dy })
+        updateAnnotation(d.id, (a) => ((a.kind === 'box' || a.kind === 'circle') ? { ...a, box } : a))
+      }
+    } else if (d.target === 'box-resize') {
+      const box = boxFromDrag(d.anchor, d.current)
+      updateAnnotation(d.id, (a) => ((a.kind === 'box' || a.kind === 'circle') ? { ...a, box } : a))
+    } else if (d.target === 'line') {
+      if (moved(d.start, d.current)) {
+        const dx = d.current.x - d.start.x
+        const dy = d.current.y - d.start.y
+        const start = clampPoint({ x: d.origin.start.x + dx, y: d.origin.start.y + dy })
+        const end = clampPoint({ x: d.origin.end.x + dx, y: d.origin.end.y + dy })
+        updateAnnotation(d.id, (a) => ((a.kind === 'line' || a.kind === 'arrow') ? { ...a, start, end } : a))
+      }
+    } else if (d.target === 'line-endpoint') {
+      const which = d.which
+      const point = d.current
+      updateAnnotation(d.id, (a) => ((a.kind === 'line' || a.kind === 'arrow') ? { ...a, [which]: point } : a))
+    } else if (d.target === 'text') {
+      if (moved(d.start, d.current)) {
+        const dx = d.current.x - d.start.x
+        const dy = d.current.y - d.start.y
+        const point = clampPoint({ x: d.origin.x + dx, y: d.origin.y + dy })
+        updateAnnotation(d.id, (a) => (a.kind === 'text' ? { ...a, point } : a))
+      } else if (d.wasSelected) {
+        const a = step.annotations.find((o) => o.id === d.id)
+        if (a && a.kind === 'text') setEditingText({ id: a.id, value: a.text })
+      }
+    } else if (d.target === 'text-resize') {
+      const diag = (d.current.x - d.origin.x + (d.current.y - d.origin.y)) / 2
+      const size = Math.min(4, Math.max(0.4, diag / TEXT_HANDLE_K))
+      updateAnnotation(d.id, (a) => (a.kind === 'text' ? { ...a, size } : a))
+    }
+    setEditDrag(null)
   }
 
   function finishDraw(e: PointerEvent<HTMLElement>) {
+    if (editDrag) {
+      finishEditDrag()
+      return
+    }
     if (handleDrag) {
       onChange({ crop: boxFromDrag(handleDrag.anchor, pointIn(e)) })
       setHandleDrag(null)
@@ -210,14 +311,98 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
     setHandleDrag({ anchor, current: anchor })
   }
 
+  function startBoxEdit(e: PointerEvent<HTMLElement>, a: Annotation & { kind: 'box' | 'circle' }) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const start = pointIn(e)
+    setSelected(a.id)
+    setEditDrag({ target: 'box', id: a.id, origin: a.box, start, current: start })
+  }
+
+  function startBoxResize(e: PointerEvent<HTMLElement>, id: string, anchor: Point) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setEditDrag({ target: 'box-resize', id, anchor, current: anchor })
+  }
+
+  function startLineEdit(e: PointerEvent<HTMLElement>, a: Annotation & { kind: 'line' | 'arrow' }) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const start = pointIn(e)
+    setSelected(a.id)
+    setEditDrag({ target: 'line', id: a.id, origin: { start: a.start, end: a.end }, start, current: start })
+  }
+
+  function startLineEndpointEdit(e: PointerEvent<HTMLElement>, id: string, which: 'start' | 'end', current: Point) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setEditDrag({ target: 'line-endpoint', id, which, current })
+  }
+
+  function startTextEdit(e: PointerEvent<HTMLElement>, a: Annotation & { kind: 'text' }) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const start = pointIn(e)
+    const wasSelected = selected === a.id
+    setSelected(a.id)
+    setEditDrag({ target: 'text', id: a.id, wasSelected, origin: a.point, start, current: start })
+  }
+
+  function startTextResize(e: PointerEvent<HTMLElement>, a: Annotation & { kind: 'text' }) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setEditDrag({ target: 'text-resize', id: a.id, origin: a.point, current: pointIn(e) })
+  }
+
   const lines = step.annotations.filter((a): a is Annotation & { kind: 'line' | 'arrow' } => a.kind === 'line' || a.kind === 'arrow')
   const shapes = step.annotations.filter((a): a is Annotation & { kind: 'box' | 'circle' } => a.kind === 'box' || a.kind === 'circle')
   const redactions = step.annotations.filter((a): a is Annotation & { kind: 'redact' } => a.kind === 'redact')
   const texts = step.annotations.filter((a): a is Annotation & { kind: 'text' } => a.kind === 'text')
+  const hasContent = step.annotations.length > 0 || step.crop !== null
 
   const previewBox = drag && drag.kind !== 'line' && drag.kind !== 'arrow' ? boxFromDrag(drag.start, drag.current) : null
   const previewLine = drag && (drag.kind === 'line' || drag.kind === 'arrow') ? drag : null
   const previewCrop = handleDrag ? boxFromDrag(handleDrag.anchor, handleDrag.current) : step.crop
+
+  // secili sekillerin surukleme sirasindaki canli onizlemesi: commit anina kadar
+  // orijinal step.annotations degismez, bu yuzden goruntulenecek geometri ayrica hesaplanir
+  function liveBox(a: Annotation & { kind: 'box' | 'circle' }): Box {
+    if (editDrag?.target === 'box' && editDrag.id === a.id) {
+      const dx = editDrag.current.x - editDrag.start.x
+      const dy = editDrag.current.y - editDrag.start.y
+      return clampBox({ ...editDrag.origin, x: editDrag.origin.x + dx, y: editDrag.origin.y + dy })
+    }
+    if (editDrag?.target === 'box-resize' && editDrag.id === a.id) return boxFromDrag(editDrag.anchor, editDrag.current)
+    return a.box
+  }
+
+  function liveLine(a: Annotation & { kind: 'line' | 'arrow' }): { start: Point; end: Point } {
+    if (editDrag?.target === 'line' && editDrag.id === a.id) {
+      const dx = editDrag.current.x - editDrag.start.x
+      const dy = editDrag.current.y - editDrag.start.y
+      return {
+        start: clampPoint({ x: editDrag.origin.start.x + dx, y: editDrag.origin.start.y + dy }),
+        end: clampPoint({ x: editDrag.origin.end.x + dx, y: editDrag.origin.end.y + dy }),
+      }
+    }
+    if (editDrag?.target === 'line-endpoint' && editDrag.id === a.id) {
+      return editDrag.which === 'start' ? { start: editDrag.current, end: a.end } : { start: a.start, end: editDrag.current }
+    }
+    return { start: a.start, end: a.end }
+  }
+
+  function liveText(a: Annotation & { kind: 'text' }): { point: Point; size: number } {
+    if (editDrag?.target === 'text' && editDrag.id === a.id) {
+      const dx = editDrag.current.x - editDrag.start.x
+      const dy = editDrag.current.y - editDrag.start.y
+      return { point: clampPoint({ x: editDrag.origin.x + dx, y: editDrag.origin.y + dy }), size: a.size ?? 1 }
+    }
+    if (editDrag?.target === 'text-resize' && editDrag.id === a.id) {
+      const diag = (editDrag.current.x - editDrag.origin.x + (editDrag.current.y - editDrag.origin.y)) / 2
+      return { point: a.point, size: Math.min(4, Math.max(0.4, diag / TEXT_HANDLE_K)) }
+    }
+    return { point: a.point, size: a.size ?? 1 }
+  }
 
   return (
     <li
@@ -346,6 +531,15 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
             Kırpmayı kaldır
           </button>
         )}
+
+        {hasContent && (
+          <button
+            className="ml-auto rounded-md px-2 py-1 text-sm text-zinc-500 hover:bg-red-50 hover:text-red-700 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+            onClick={clearAll}
+          >
+            Tümünü temizle
+          </button>
+        )}
       </div>
 
       {step.needsCheck && (
@@ -364,6 +558,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
         onPointerCancel={() => {
           setDrag(null)
           setHandleDrag(null)
+          setEditDrag(null)
         }}
       >
         <img src={step.url} alt={`Adım ${index + 1}`} className="block w-full" draggable={false} />
@@ -413,17 +608,43 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
           />
         ))}
 
-        {shapes.map((a) => (
-          <button
-            key={a.id}
-            className={`absolute border-[3px] ${a.kind === 'circle' ? 'rounded-full' : ''}`}
-            style={{ ...boxStyle(a.box), borderColor: COLORS[a.color] }}
-            aria-label={`${KIND_LABELS[a.kind]} şeklini kaldır`}
-            title="Kaldırmak için tıklayın"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => removeAnnotation(a.id)}
-          />
-        ))}
+        {shapes.map((a) => {
+          const box = liveBox(a)
+          const isSelected = selected === a.id
+          return (
+            <div key={a.id} className="absolute" style={boxStyle(box)}>
+              <button
+                className={`absolute inset-0 cursor-move border-[3px] ${a.kind === 'circle' ? 'rounded-full' : ''} ${
+                  isSelected ? 'outline-2 outline-dashed outline-zinc-900 outline-offset-2 dark:outline-zinc-100' : ''
+                }`}
+                style={{ borderColor: COLORS[a.color] }}
+                aria-label={`${KIND_LABELS[a.kind]} şeklini seç`}
+                title="Taşımak için sürükleyin, seçmek için tıklayın"
+                onPointerDown={(e) => startBoxEdit(e, a)}
+              />
+              {isSelected && (
+                <>
+                  {(
+                    [
+                      ['tl', 0, 0, { x: box.x + box.width, y: box.y + box.height }],
+                      ['tr', 1, 0, { x: box.x, y: box.y + box.height }],
+                      ['bl', 0, 1, { x: box.x + box.width, y: box.y }],
+                      ['br', 1, 1, { x: box.x, y: box.y }],
+                    ] as const
+                  ).map(([key, fx, fy, anchor]) => (
+                    <div
+                      key={key}
+                      className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize rounded-sm border-2 border-white bg-zinc-900"
+                      style={{ left: percent(fx), top: percent(fy) }}
+                      onPointerDown={(e) => startBoxResize(e, a.id, anchor)}
+                    />
+                  ))}
+                  <SmallDeleteButton x={1} y={0} onClick={() => removeAnnotation(a.id)} />
+                </>
+              )}
+            </div>
+          )
+        })}
 
         {lines.length > 0 && (
           <svg
@@ -432,32 +653,24 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
             preserveAspectRatio="none"
             aria-hidden="true"
           >
-            {lines.map((a) => (
-              <line
-                key={a.id}
-                x1={a.start.x}
-                y1={a.start.y}
-                x2={a.end.x}
-                y2={a.end.y}
-                stroke={COLORS[a.color]}
-                strokeWidth={2}
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
+            {lines.map((a) => {
+              const { start, end } = liveLine(a)
+              return (
+                <line
+                  key={a.id}
+                  x1={start.x}
+                  y1={start.y}
+                  x2={end.x}
+                  y2={end.y}
+                  stroke={COLORS[a.color]}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              )
+            })}
           </svg>
         )}
-        {lines.map((a) => (
-          <button
-            key={a.id}
-            className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
-            style={{ left: percent((a.start.x + a.end.x) / 2), top: percent((a.start.y + a.end.y) / 2) }}
-            aria-label={`${KIND_LABELS[a.kind]} şeklini kaldır`}
-            title="Kaldırmak için tıklayın"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => removeAnnotation(a.id)}
-          />
-        ))}
         {lines.some((a) => a.kind === 'arrow') && (
           <svg
             className="pointer-events-none absolute inset-0 h-full w-full"
@@ -467,7 +680,10 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
           >
             {lines
               .filter((a) => a.kind === 'arrow')
-              .flatMap((a) => arrowheadWings(a.start, a.end).map((wing, i) => ({ ...wing, key: `${a.id}-${i}`, color: a.color })))
+              .flatMap((a) => {
+                const { start, end } = liveLine(a)
+                return arrowheadWings(start, end).map((wing, i) => ({ ...wing, key: `${a.id}-${i}`, color: a.color }))
+              })
               .map((wing) => (
                 <line
                   key={wing.key}
@@ -483,14 +699,48 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
               ))}
           </svg>
         )}
+        {lines.map((a) => {
+          const { start, end } = liveLine(a)
+          const isSelected = selected === a.id
+          const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+          return (
+            <div key={a.id}>
+              <button
+                className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-full opacity-0"
+                style={{ left: percent(mid.x), top: percent(mid.y) }}
+                aria-label={`${KIND_LABELS[a.kind]} şeklini seç`}
+                title="Taşımak için sürükleyin, seçmek için tıklayın"
+                onPointerDown={(e) => startLineEdit(e, a)}
+              />
+              {isSelected && (
+                <>
+                  <div
+                    className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border-2 border-white bg-zinc-900"
+                    style={{ left: percent(start.x), top: percent(start.y) }}
+                    onPointerDown={(e) => startLineEndpointEdit(e, a.id, 'start', start)}
+                  />
+                  <div
+                    className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border-2 border-white bg-zinc-900"
+                    style={{ left: percent(end.x), top: percent(end.y) }}
+                    onPointerDown={(e) => startLineEndpointEdit(e, a.id, 'end', end)}
+                  />
+                  <SmallDeleteButton x={mid.x} y={mid.y - 0.04} onClick={() => removeAnnotation(a.id)} />
+                </>
+              )}
+            </div>
+          )
+        })}
 
-        {texts.map((a) =>
-          editingText?.id === a.id ? (
+        {texts.map((a) => {
+          const { point, size } = liveText(a)
+          const isSelected = selected === a.id
+          const handle = { x: point.x + size * TEXT_HANDLE_K, y: point.y + size * TEXT_HANDLE_K }
+          return editingText?.id === a.id ? (
             <input
               key={a.id}
               autoFocus
               className="absolute min-w-16 -translate-y-1/2 rounded border px-1 py-0.5 text-sm"
-              style={{ left: percent(a.point.x), top: percent(a.point.y), color: COLORS[a.color], borderColor: COLORS[a.color] }}
+              style={{ left: percent(point.x), top: percent(point.y), color: COLORS[a.color], borderColor: COLORS[a.color] }}
               value={editingText.value}
               onPointerDown={(e) => e.stopPropagation()}
               onChange={(e) => setEditingText({ id: a.id, value: e.target.value })}
@@ -509,18 +759,30 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
               }}
             />
           ) : (
-            <button
-              key={a.id}
-              className="absolute -translate-y-1/2 rounded px-1 text-left text-sm font-bold whitespace-nowrap"
-              style={{ left: percent(a.point.x), top: percent(a.point.y), color: COLORS[a.color] }}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => setEditingText({ id: a.id, value: a.text })}
-              title="Düzenlemek için tıklayın"
-            >
-              {a.text}
-            </button>
-          ),
-        )}
+            <div key={a.id}>
+              <button
+                className={`absolute -translate-y-1/2 cursor-move rounded px-1 text-left font-bold whitespace-nowrap ${
+                  isSelected ? 'outline-2 outline-dashed outline-zinc-900 outline-offset-2 dark:outline-zinc-100' : ''
+                }`}
+                style={{ left: percent(point.x), top: percent(point.y), color: COLORS[a.color], fontSize: `${size}em` }}
+                onPointerDown={(e) => startTextEdit(e, a)}
+                title="Taşımak için sürükleyin, düzenlemek için seçiliyken tekrar tıklayın"
+              >
+                {a.text}
+              </button>
+              {isSelected && (
+                <>
+                  <div
+                    className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize rounded-sm border-2 border-white bg-zinc-900"
+                    style={{ left: percent(handle.x), top: percent(handle.y) }}
+                    onPointerDown={(e) => startTextResize(e, a)}
+                  />
+                  <SmallDeleteButton x={point.x} y={point.y - 0.04} onClick={() => removeAnnotation(a.id)} />
+                </>
+              )}
+            </div>
+          )
+        })}
 
         {previewBox && (
           <div

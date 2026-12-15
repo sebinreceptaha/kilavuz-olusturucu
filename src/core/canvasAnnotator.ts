@@ -62,7 +62,7 @@ function draw(context: CanvasRenderingContext2D, annotation: Annotation, width: 
     context.stroke()
     if (annotation.kind === 'arrow') drawArrowhead(context, from, to, lineWidth * 5)
   } else if (annotation.kind === 'text') {
-    const fontSize = Math.round(width / 35)
+    const fontSize = Math.round((width / 35) * (annotation.size ?? 1))
     context.font = `bold ${fontSize}px sans-serif`
     context.textBaseline = 'top'
     context.fillText(annotation.text, annotation.point.x * width, annotation.point.y * height)

@@ -42,6 +42,53 @@ function MuteIcon({ muted }: { muted: boolean }) {
   )
 }
 
+function RateMenu({ rate, onChange }: { rate: number; onChange: (value: number) => void }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onClickOutside(e: MouseEvent) {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onClickOutside)
+    return () => document.removeEventListener('mousedown', onClickOutside)
+  }, [open])
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        className="rounded border border-white/20 px-1.5 py-0.5 text-xs text-white/90 hover:bg-white/10"
+        onClick={() => setOpen((value) => !value)}
+        aria-label="Oynatma hızı"
+        aria-expanded={open}
+      >
+        {rate}x
+      </button>
+      {open && (
+        <div className="absolute right-0 bottom-full z-10 mb-1 overflow-hidden rounded-md border border-zinc-300 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+          {RATES.map((value) => (
+            <button
+              key={value}
+              className={`block w-full px-3 py-1.5 text-left text-sm whitespace-nowrap ${
+                value === rate
+                  ? 'bg-red-600 text-white'
+                  : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800'
+              }`}
+              onClick={() => {
+                onChange(value)
+                setOpen(false)
+              }}
+            >
+              {value}x
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function FullscreenIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
@@ -146,18 +193,7 @@ export function ManualCapture({ file, onCapture }: { file: File; onCapture: (ima
               onChange={(e) => seek(Number(e.target.value))}
               aria-label="Konum"
             />
-            <select
-              className="rounded border border-white/20 bg-transparent px-1 py-0.5 text-xs text-white/90"
-              value={rate}
-              onChange={(e) => changeRate(Number(e.target.value))}
-              aria-label="Oynatma hızı"
-            >
-              {RATES.map((value) => (
-                <option key={value} value={value} className="text-black">
-                  {value}x
-                </option>
-              ))}
-            </select>
+            <RateMenu rate={rate} onChange={changeRate} />
             <button className={controlButton} onClick={toggleMute} aria-label={muted ? 'Sesi aç' : 'Sesi kapat'}>
               <MuteIcon muted={muted} />
             </button>

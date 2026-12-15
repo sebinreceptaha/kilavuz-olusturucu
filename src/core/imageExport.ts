@@ -29,11 +29,12 @@ export async function downloadStepImage(step: GuideStep, index: number) {
   triggerDownload(dataUrlToBlob(rendered.image), `${fileName(step, index)}.jpg`)
 }
 
-export async function downloadAllImages(steps: GuideStep[]) {
+export async function downloadAllImages(title: string, steps: GuideStep[]) {
   const zip = new JSZip()
   for (const [index, step] of steps.entries()) {
     const rendered = await renderStep(step.image, step.annotations, step.crop)
     zip.file(`${String(index + 1).padStart(2, '0')}-${fileName(step, index)}.jpg`, dataUrlToBlob(rendered.image))
   }
-  triggerDownload(await zip.generateAsync({ type: 'blob' }), 'adim-gorselleri.zip')
+  const name = title.replace(/[\\/:*?"<>|]/g, '').trim() || 'adim-gorselleri'
+  triggerDownload(await zip.generateAsync({ type: 'blob' }), `${name}.zip`)
 }

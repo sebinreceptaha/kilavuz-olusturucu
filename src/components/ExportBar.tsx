@@ -52,7 +52,7 @@ export function ExportBar({ steps }: { steps: GuideStep[] }) {
     setError('')
     try {
       const { downloadAllImages } = await import('../core/imageExport')
-      await downloadAllImages(steps)
+      await downloadAllImages(title, steps)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
