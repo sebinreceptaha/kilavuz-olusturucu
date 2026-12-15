@@ -47,21 +47,21 @@ export function ExportBar({ steps }: { steps: GuideStep[] }) {
   }
 
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
       <input
-        className="min-w-0 flex-1 rounded border p-2"
+        className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 placeholder:text-zinc-400 focus:border-red-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:placeholder:text-zinc-600"
         placeholder="Kılavuz başlığı"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
       <button
-        className="rounded bg-gray-800 px-4 py-2 text-white disabled:opacity-40 dark:bg-gray-200 dark:text-black"
+        className="rounded-md bg-red-600 px-4 py-2 font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-red-600 dark:hover:bg-red-500"
         disabled={busy || steps.length === 0}
         onClick={handleClick}
       >
-        {busy ? 'Hazırlanıyor' : 'PDF indir'}
+        {busy ? 'Hazırlanıyor…' : 'PDF indir'}
       </button>
-      {error && <p className="w-full text-red-600">{error}</p>}
+      {error && <p className="w-full text-red-600 dark:text-red-400">{error}</p>}
     </div>
   )
 }

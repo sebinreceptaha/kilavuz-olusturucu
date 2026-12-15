@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* Mono taşıyor: adım plakaları, zaman damgaları, sayaçlar — ekran kaydının
+   kendi teknik dilini (koordinat, zaman, kare) yansıtır. Plex Sans gövde
+   metninde Türkçe karakterleri düzgün basar. */
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+}
+
 :root {
   color-scheme: light dark;
+}
+
+body {
+  font-family: var(--font-sans);
 }

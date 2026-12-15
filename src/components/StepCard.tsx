@@ -23,7 +23,31 @@ const position = (box: Box) => ({
   height: percent(box.height),
 })
 
-const button = 'rounded border px-2 py-1 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40'
+const iconButton =
+  'rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:pointer-events-none disabled:opacity-30 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+
+function ArrowIcon({ direction }: { direction: 'up' | 'down' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`h-4 w-4 ${direction === 'down' ? 'rotate-180' : ''}`} aria-hidden="true">
+      <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="m6 15 6-6 6 6" />
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M5 7h14M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m2 0-.7 12.1a2 2 0 0 1-2 1.9H8.7a2 2 0 0 1-2-1.9L6 7"
+      />
+    </svg>
+  )
+}
 
 function pointIn(e: PointerEvent<HTMLElement>) {
   const rect = e.currentTarget.getBoundingClientRect()
@@ -48,55 +72,85 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete }: Pro
   const shownBox = mode === 'box' && drag && drag.box.width > MIN_DRAG ? drag.box : step.box
 
   return (
-    <li className="rounded-lg border p-4">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto font-semibold">
-          Adım {index + 1} <span className="font-normal text-gray-500">({step.timestamp.toFixed(1)} sn)</span>
-        </h2>
-        <button className={button} disabled={index === 0} onClick={() => onMove(-1)}>
-          Yukarı
-        </button>
-        <button className={button} disabled={index === count - 1} onClick={() => onMove(1)}>
-          Aşağı
-        </button>
-        <button className={`${button} text-red-700`} onClick={onDelete}>
-          Sil
-        </button>
+    <li className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="flex items-start gap-3 border-b border-zinc-200 p-4 dark:border-zinc-800">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border-2 border-red-600 font-mono text-lg font-bold text-red-600 dark:border-red-500 dark:text-red-500"
+          aria-hidden="true"
+        >
+          {index + 1}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <p className="mb-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">{step.timestamp.toFixed(1)} sn</p>
+          <input
+            className="w-full rounded-md border border-transparent bg-transparent px-0 py-0.5 font-medium placeholder:font-normal placeholder:text-zinc-400 focus:border-zinc-300 focus:bg-zinc-50 focus:px-2 focus:py-1 focus:outline-none dark:placeholder:text-zinc-600 dark:focus:border-zinc-700 dark:focus:bg-zinc-900"
+            placeholder="Başlık, örn: Kaydet düğmesine tıklayın"
+            value={step.title}
+            onChange={(e) => onChange({ title: e.target.value })}
+          />
+        </div>
+
+        <div className="flex shrink-0 gap-0.5">
+          <button className={iconButton} disabled={index === 0} onClick={() => onMove(-1)} aria-label="Yukarı taşı" title="Yukarı taşı">
+            <ArrowIcon direction="up" />
+          </button>
+          <button
+            className={iconButton}
+            disabled={index === count - 1}
+            onClick={() => onMove(1)}
+            aria-label="Aşağı taşı"
+            title="Aşağı taşı"
+          >
+            <ArrowIcon direction="down" />
+          </button>
+          <button
+            className={`${iconButton} hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/50 dark:hover:text-red-400`}
+            onClick={onDelete}
+            aria-label="Adımı sil"
+            title="Adımı sil"
+          >
+            <TrashIcon />
+          </button>
+        </div>
       </div>
 
-      <input
-        className="mb-2 w-full rounded border p-2"
-        placeholder="Başlık, örn: Kaydet düğmesine tıklayın"
-        value={step.title}
-        onChange={(e) => onChange({ title: e.target.value })}
-      />
-
-      <div className="mb-2 flex flex-wrap gap-2">
-        {(['box', 'redact'] as const).map((value) => (
-          <button
-            key={value}
-            className={`${button} ${mode === value ? 'bg-gray-800 text-white hover:bg-gray-800 dark:bg-gray-200 dark:text-black dark:hover:bg-gray-200' : ''}`}
-            aria-pressed={mode === value}
-            onClick={() => setMode(value)}
-          >
-            {value === 'box' ? 'Kırmızı kutu' : 'Bilgi kapat'}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+        <div className="inline-flex rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700">
+          {(['box', 'redact'] as const).map((value) => (
+            <button
+              key={value}
+              className={`rounded px-3 py-1 text-sm font-medium transition-colors ${
+                mode === value
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+              }`}
+              aria-pressed={mode === value}
+              onClick={() => setMode(value)}
+            >
+              {value === 'box' ? 'Kırmızı kutu' : 'Bilgi kapat'}
+            </button>
+          ))}
+        </div>
         {step.box && (
-          <button className={button} onClick={() => onChange({ box: null })}>
+          <button
+            className="rounded-md px-2 py-1 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            onClick={() => onChange({ box: null })}
+          >
             Kutuyu kaldır
           </button>
         )}
       </div>
 
       {step.needsCheck && (
-        <p className="mb-2 text-amber-700 dark:text-amber-400">
+        <p className="mx-4 mt-3 flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
           Tıklanan yer bulunamadı. Doğru yere tıklayın ya da kutu gerekmiyorsa olduğu gibi bırakın.
         </p>
       )}
 
       <div
-        className="relative cursor-crosshair touch-none select-none"
+        className="relative mx-4 mt-3 cursor-crosshair touch-none overflow-hidden rounded-lg bg-zinc-100 select-none dark:bg-zinc-900"
         onPointerDown={(e) => {
           if (e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -109,7 +163,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete }: Pro
         onPointerUp={finish}
         onPointerCancel={() => setDrag(null)}
       >
-        <img src={step.url} alt={`Adım ${index + 1}`} className="w-full rounded border" draggable={false} />
+        <img src={step.url} alt={`Adım ${index + 1}`} className="block w-full" draggable={false} />
         {step.redactions.map((box, i) => (
           <button
             key={i}
@@ -122,16 +176,19 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete }: Pro
           />
         ))}
         {mode === 'redact' && drag && <div className="absolute bg-black/70" style={position(drag.box)} />}
-        {shownBox && <div className="absolute border-4 border-red-600" style={position(shownBox)} />}
+        {shownBox && <div className="pointer-events-none absolute border-4 border-red-600" style={position(shownBox)} />}
       </div>
 
-      <textarea
-        className="mt-2 w-full rounded border p-2"
-        rows={2}
-        placeholder="Açıklama (isteğe bağlı)"
-        value={step.description}
-        onChange={(e) => onChange({ description: e.target.value })}
-      />
+      <div className="p-4">
+        <label className="mb-1 block font-mono text-xs text-zinc-500 dark:text-zinc-400">Açıklama (isteğe bağlı)</label>
+        <textarea
+          className="w-full resize-y rounded-md border border-zinc-300 bg-white p-2 placeholder:text-zinc-400 focus:border-red-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:placeholder:text-zinc-600"
+          rows={2}
+          placeholder="Örn: Form kaydedilmeden önce zorunlu alanları doldurun."
+          value={step.description}
+          onChange={(e) => onChange({ description: e.target.value })}
+        />
+      </div>
     </li>
   )
 }
