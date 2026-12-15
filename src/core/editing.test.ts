@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { applyChanges, boxFromDrag, boxAt, insertByTime, move } from './editing'
+import { applyChanges, boxFromDrag, boxAt, insertByTime, move, moveTo } from './editing'
 
 test('adimi yukari ve asagi tasir, sinir disina cikmaz', () => {
   expect(move(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c'])
@@ -26,9 +26,15 @@ test('tiklanan yere ortalanan kutu goruntunun disina tasmaz', () => {
   expect(boxAt({ x: 0, y: 1 }, size)).toEqual({ x: 0, y: 0.75, ...size })
 })
 
-test('kutuya dokunmak kontrol uyarisini kaldirir', () => {
-  const step = { needsCheck: true, box: null as object | null, title: '' }
+test('bir sekle dokunmak kontrol uyarisini kaldirir', () => {
+  const step = { needsCheck: true, annotations: [] as object[], title: '' }
   expect(applyChanges(step, { title: 'a' }).needsCheck).toBe(true)
-  expect(applyChanges(step, { box: { x: 0, y: 0, width: 1, height: 1 } }).needsCheck).toBe(false)
-  expect(applyChanges(step, { box: null }).needsCheck).toBe(false)
+  expect(applyChanges(step, { annotations: [{ kind: 'box' }] }).needsCheck).toBe(false)
+  expect(applyChanges(step, { annotations: [] }).needsCheck).toBe(false)
+})
+
+test('surukleyerek sirada serbest konuma tasir', () => {
+  expect(moveTo(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd'])
+  expect(moveTo(['a', 'b', 'c', 'd'], 3, 0)).toEqual(['d', 'a', 'b', 'c'])
+  expect(moveTo(['a', 'b'], 0, 0)).toEqual(['a', 'b'])
 })

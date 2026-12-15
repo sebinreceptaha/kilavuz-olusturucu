@@ -1,10 +1,8 @@
 import { useState, type PointerEvent } from 'react'
+import { COLORS } from '../core/canvasAnnotator'
 import { boxAt, boxFromDrag } from '../core/editing'
-import type { Box } from '../core/types'
+import type { Annotation, AnnotationColor, Box, Point } from '../core/types'
 import type { ViewStep } from '../hooks/useVideoProcessor'
-
-const DEFAULT_SIZE = { width: 0.06, height: 0.05 }
-const MIN_DRAG = 0.01
 
 interface Props {
   step: ViewStep
@@ -13,15 +11,37 @@ interface Props {
   onChange: (changes: Partial<ViewStep>) => void
   onMove: (delta: -1 | 1) => void
   onDelete: () => void
+  onDragStart: () => void
+  onDragOver: () => void
+  onDrop: () => void
 }
 
+type ShapeKind = 'box' | 'circle' | 'line' | 'arrow' | 'redact' | 'crop'
+type Kind = ShapeKind | 'text'
+
+const KINDS: Kind[] = ['box', 'circle', 'arrow', 'line', 'text', 'redact']
+const KIND_LABELS: Record<Kind, string> = {
+  box: 'Kutu',
+  circle: 'Çember',
+  arrow: 'Ok',
+  line: 'Çizgi',
+  text: 'Metin',
+  redact: 'Gizle',
+  crop: 'Kırp',
+}
+const COLOR_ORDER: AnnotationColor[] = ['red', 'yellow', 'green', 'blue', 'black']
+const COLOR_LABELS: Record<AnnotationColor, string> = { red: 'Kırmızı', yellow: 'Sarı', green: 'Yeşil', blue: 'Mavi', black: 'Siyah' }
+const DEFAULT_SIZE = { width: 0.08, height: 0.06 }
+const MIN_DRAG = 0.01
+
 const percent = (value: number) => `${value * 100}%`
-const position = (box: Box) => ({
-  left: percent(box.x),
-  top: percent(box.y),
-  width: percent(box.width),
-  height: percent(box.height),
-})
+const boxStyle = (box: Box) => ({ left: percent(box.x), top: percent(box.y), width: percent(box.width), height: percent(box.height) })
+
+function pointIn(e: PointerEvent<HTMLElement>): Point {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const clamp = (value: number) => Math.min(Math.max(value, 0), 1)
+  return { x: clamp((e.clientX - rect.left) / rect.width), y: clamp((e.clientY - rect.top) / rect.height) }
+}
 
 const iconButton =
   'rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:pointer-events-none disabled:opacity-30 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
@@ -49,31 +69,126 @@ function TrashIcon() {
   )
 }
 
-function pointIn(e: PointerEvent<HTMLElement>) {
-  const rect = e.currentTarget.getBoundingClientRect()
-  const clamp = (value: number) => Math.min(Math.max(value, 0), 1)
-  return { x: clamp((e.clientX - rect.left) / rect.width), y: clamp((e.clientY - rect.top) / rect.height) }
+function GripIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <circle cx="9" cy="6" r="1.3" fill="currentColor" />
+      <circle cx="15" cy="6" r="1.3" fill="currentColor" />
+      <circle cx="9" cy="12" r="1.3" fill="currentColor" />
+      <circle cx="15" cy="12" r="1.3" fill="currentColor" />
+      <circle cx="9" cy="18" r="1.3" fill="currentColor" />
+      <circle cx="15" cy="18" r="1.3" fill="currentColor" />
+    </svg>
+  )
 }
 
-export function StepCard({ step, index, count, onChange, onMove, onDelete }: Props) {
-  const [mode, setMode] = useState<'box' | 'redact'>('box')
-  const [drag, setDrag] = useState<{ start: { x: number; y: number }; box: Box } | null>(null)
+// surukleme sirasinda tutulan nokta: box/circle/redact/kirpma icin kose-kose,
+// cizgi/ok icin uc uca
+interface Drag {
+  kind: ShapeKind
+  start: Point
+  current: Point
+}
 
-  function finish(e: PointerEvent<HTMLElement>) {
+// kirpmayi tutamacla yeniden boyutlandirirken: sabit kalan karsi kose
+interface HandleDrag {
+  anchor: Point
+  current: Point
+}
+
+export function StepCard({ step, index, count, onChange, onMove, onDelete, onDragStart, onDragOver, onDrop }: Props) {
+  const [mode, setMode] = useState<Kind>('box')
+  const [color, setColor] = useState<AnnotationColor>('red')
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const [handleDrag, setHandleDrag] = useState<HandleDrag | null>(null)
+  const [editingText, setEditingText] = useState<{ id: string; value: string } | null>(null)
+
+  function addAnnotation(annotation: Annotation) {
+    onChange({ annotations: [...step.annotations, annotation] })
+  }
+
+  function removeAnnotation(id: string) {
+    onChange({ annotations: step.annotations.filter((a) => a.id !== id) })
+  }
+
+  function startDraw(e: PointerEvent<HTMLElement>) {
+    if (e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const start = pointIn(e)
+    if (mode === 'text') {
+      const id = crypto.randomUUID()
+      addAnnotation({ id, kind: 'text', color, point: start, text: '' })
+      setEditingText({ id, value: '' })
+      return
+    }
+    setDrag({ kind: mode, start, current: start })
+  }
+
+  function moveDraw(e: PointerEvent<HTMLElement>) {
+    if (drag) setDrag({ ...drag, current: pointIn(e) })
+    else if (handleDrag) setHandleDrag({ ...handleDrag, current: pointIn(e) })
+  }
+
+  function finishDraw(e: PointerEvent<HTMLElement>) {
+    if (handleDrag) {
+      onChange({ crop: boxFromDrag(handleDrag.anchor, pointIn(e)) })
+      setHandleDrag(null)
+      return
+    }
     if (!drag) return
-    const end = pointIn(e)
-    const box = boxFromDrag(drag.start, end)
+    const current = pointIn(e)
+    const box = boxFromDrag(drag.start, current)
     const dragged = box.width > MIN_DRAG || box.height > MIN_DRAG
-    if (mode === 'box') onChange({ box: dragged ? box : boxAt(end, step.box ?? DEFAULT_SIZE) })
-    else if (dragged) onChange({ redactions: [...step.redactions, box] })
+    if (drag.kind === 'box' || drag.kind === 'circle') {
+      addAnnotation({ id: crypto.randomUUID(), kind: drag.kind, color, box: dragged ? box : boxAt(current, DEFAULT_SIZE) })
+    } else if (drag.kind === 'redact' && dragged) {
+      addAnnotation({ id: crypto.randomUUID(), kind: 'redact', box })
+    } else if (drag.kind === 'crop' && dragged) {
+      onChange({ crop: box })
+    } else if ((drag.kind === 'line' || drag.kind === 'arrow') && dragged) {
+      addAnnotation({ id: crypto.randomUUID(), kind: drag.kind, color, start: drag.start, end: current })
+    }
     setDrag(null)
   }
 
-  const shownBox = mode === 'box' && drag && drag.box.width > MIN_DRAG ? drag.box : step.box
+  function startHandleDrag(e: PointerEvent<HTMLElement>, anchor: Point) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setHandleDrag({ anchor, current: anchor })
+  }
+
+  const lines = step.annotations.filter((a): a is Annotation & { kind: 'line' | 'arrow' } => a.kind === 'line' || a.kind === 'arrow')
+  const shapes = step.annotations.filter((a): a is Annotation & { kind: 'box' | 'circle' } => a.kind === 'box' || a.kind === 'circle')
+  const redactions = step.annotations.filter((a): a is Annotation & { kind: 'redact' } => a.kind === 'redact')
+  const texts = step.annotations.filter((a): a is Annotation & { kind: 'text' } => a.kind === 'text')
+
+  const previewBox = drag && drag.kind !== 'line' && drag.kind !== 'arrow' ? boxFromDrag(drag.start, drag.current) : null
+  const previewLine = drag && (drag.kind === 'line' || drag.kind === 'arrow') ? drag : null
+  const previewCrop = handleDrag ? boxFromDrag(handleDrag.anchor, handleDrag.current) : step.crop
 
   return (
-    <li className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+    <li
+      className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+      onDragOver={(e) => {
+        e.preventDefault()
+        onDragOver()
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        onDrop()
+      }}
+    >
       <div className="flex items-start gap-3 border-b border-zinc-200 p-4 dark:border-zinc-800">
+        <button
+          className={`${iconButton} mt-1 cursor-grab active:cursor-grabbing`}
+          draggable
+          onDragStart={onDragStart}
+          aria-label="Sürükleyerek sırala"
+          title="Sürükleyerek sırala"
+        >
+          <GripIcon />
+        </button>
+
         <span
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border-2 border-red-600 font-mono text-lg font-bold text-red-600 dark:border-red-500 dark:text-red-500"
           aria-hidden="true"
@@ -115,12 +230,12 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete }: Pro
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
-        <div className="inline-flex rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700">
-          {(['box', 'redact'] as const).map((value) => (
+      <div className="flex flex-wrap items-center gap-3 px-4 pt-3">
+        <div className="inline-flex flex-wrap rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700">
+          {KINDS.map((value) => (
             <button
               key={value}
-              className={`rounded px-3 py-1 text-sm font-medium transition-colors ${
+              className={`rounded px-2.5 py-1 text-sm font-medium transition-colors ${
                 mode === value
                   ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
@@ -128,16 +243,45 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete }: Pro
               aria-pressed={mode === value}
               onClick={() => setMode(value)}
             >
-              {value === 'box' ? 'Kırmızı kutu' : 'Bilgi kapat'}
+              {KIND_LABELS[value]}
             </button>
           ))}
+          <button
+            className={`rounded px-2.5 py-1 text-sm font-medium transition-colors ${
+              mode === 'crop'
+                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+            }`}
+            aria-pressed={mode === 'crop'}
+            onClick={() => setMode('crop')}
+          >
+            Kırp
+          </button>
         </div>
-        {step.box && (
+
+        {mode !== 'redact' && mode !== 'crop' && (
+          <div className="flex gap-1">
+            {COLOR_ORDER.map((value) => (
+              <button
+                key={value}
+                className={`h-6 w-6 rounded-full ring-offset-2 ring-offset-white transition-shadow dark:ring-offset-zinc-950 ${
+                  color === value ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''
+                }`}
+                style={{ backgroundColor: COLORS[value] }}
+                aria-label={COLOR_LABELS[value]}
+                aria-pressed={color === value}
+                onClick={() => setColor(value)}
+              />
+            ))}
+          </div>
+        )}
+
+        {step.crop && (
           <button
             className="rounded-md px-2 py-1 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-            onClick={() => onChange({ box: null })}
+            onClick={() => onChange({ crop: null })}
           >
-            Kutuyu kaldır
+            Kırpmayı kaldır
           </button>
         )}
       </div>
@@ -150,33 +294,210 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete }: Pro
       )}
 
       <div
-        className="relative mx-4 mt-3 cursor-crosshair touch-none overflow-hidden rounded-lg bg-zinc-100 select-none dark:bg-zinc-900"
-        onPointerDown={(e) => {
-          if (e.button !== 0) return
-          e.currentTarget.setPointerCapture(e.pointerId)
-          const start = pointIn(e)
-          setDrag({ start, box: boxFromDrag(start, start) })
+        className="relative mx-4 mt-3 touch-none overflow-hidden rounded-lg bg-zinc-100 select-none dark:bg-zinc-900"
+        style={{ cursor: mode === 'text' ? 'text' : 'crosshair' }}
+        onPointerDown={startDraw}
+        onPointerMove={moveDraw}
+        onPointerUp={finishDraw}
+        onPointerCancel={() => {
+          setDrag(null)
+          setHandleDrag(null)
         }}
-        onPointerMove={(e) => {
-          if (drag) setDrag({ start: drag.start, box: boxFromDrag(drag.start, pointIn(e)) })
-        }}
-        onPointerUp={finish}
-        onPointerCancel={() => setDrag(null)}
       >
         <img src={step.url} alt={`Adım ${index + 1}`} className="block w-full" draggable={false} />
-        {step.redactions.map((box, i) => (
+
+        {previewCrop && (
+          <>
+            <div
+              className="pointer-events-none absolute inset-x-0 top-0"
+              style={{ height: percent(previewCrop.y), background: 'rgba(0,0,0,0.55)' }}
+            />
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0"
+              style={{ height: percent(1 - previewCrop.y - previewCrop.height), background: 'rgba(0,0,0,0.55)' }}
+            />
+            <div
+              className="pointer-events-none absolute"
+              style={{
+                left: 0,
+                top: percent(previewCrop.y),
+                width: percent(previewCrop.x),
+                height: percent(previewCrop.height),
+                background: 'rgba(0,0,0,0.55)',
+              }}
+            />
+            <div
+              className="pointer-events-none absolute"
+              style={{
+                left: percent(previewCrop.x + previewCrop.width),
+                top: percent(previewCrop.y),
+                right: 0,
+                height: percent(previewCrop.height),
+                background: 'rgba(0,0,0,0.55)',
+              }}
+            />
+          </>
+        )}
+
+        {redactions.map((a) => (
           <button
-            key={i}
+            key={a.id}
             className="absolute cursor-pointer bg-black"
-            style={position(box)}
-            aria-label={`${i + 1}. kapatmayı kaldır`}
+            style={boxStyle(a.box)}
+            aria-label="Kapatmayı kaldır"
             title="Kaldırmak için tıklayın"
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => onChange({ redactions: step.redactions.filter((_, other) => other !== i) })}
+            onClick={() => removeAnnotation(a.id)}
           />
         ))}
-        {mode === 'redact' && drag && <div className="absolute bg-black/70" style={position(drag.box)} />}
-        {shownBox && <div className="pointer-events-none absolute border-4 border-red-600" style={position(shownBox)} />}
+
+        {shapes.map((a) => (
+          <button
+            key={a.id}
+            className={`absolute border-[3px] ${a.kind === 'circle' ? 'rounded-full' : ''}`}
+            style={{ ...boxStyle(a.box), borderColor: COLORS[a.color] }}
+            aria-label={`${KIND_LABELS[a.kind]} şeklini kaldır`}
+            title="Kaldırmak için tıklayın"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => removeAnnotation(a.id)}
+          />
+        ))}
+
+        {lines.length > 0 && (
+          <svg
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            viewBox="0 0 1 1"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {lines.map((a) => (
+              <line
+                key={a.id}
+                x1={a.start.x}
+                y1={a.start.y}
+                x2={a.end.x}
+                y2={a.end.y}
+                stroke={COLORS[a.color]}
+                strokeWidth={2}
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </svg>
+        )}
+        {lines.map((a) => (
+          <button
+            key={a.id}
+            className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
+            style={{ left: percent((a.start.x + a.end.x) / 2), top: percent((a.start.y + a.end.y) / 2) }}
+            aria-label={`${KIND_LABELS[a.kind]} şeklini kaldır`}
+            title="Kaldırmak için tıklayın"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => removeAnnotation(a.id)}
+          />
+        ))}
+        {lines.map((a) =>
+          a.kind === 'arrow' ? (
+            <span
+              key={`tip-${a.id}`}
+              className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+              style={{ left: percent(a.end.x), top: percent(a.end.y), backgroundColor: COLORS[a.color] }}
+            />
+          ) : null,
+        )}
+
+        {texts.map((a) =>
+          editingText?.id === a.id ? (
+            <input
+              key={a.id}
+              autoFocus
+              className="absolute min-w-16 -translate-y-1/2 rounded border px-1 py-0.5 text-sm"
+              style={{ left: percent(a.point.x), top: percent(a.point.y), color: COLORS[a.color], borderColor: COLORS[a.color] }}
+              value={editingText.value}
+              onPointerDown={(e) => e.stopPropagation()}
+              onChange={(e) => setEditingText({ id: a.id, value: e.target.value })}
+              onBlur={() => {
+                const value = editingText.value.trim()
+                if (!value) removeAnnotation(a.id)
+                else onChange({ annotations: step.annotations.map((o) => (o.id === a.id ? { ...o, text: value } : o)) })
+                setEditingText(null)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+                if (e.key === 'Escape') {
+                  removeAnnotation(a.id)
+                  setEditingText(null)
+                }
+              }}
+            />
+          ) : (
+            <button
+              key={a.id}
+              className="absolute -translate-y-1/2 rounded px-1 text-left text-sm font-bold whitespace-nowrap"
+              style={{ left: percent(a.point.x), top: percent(a.point.y), color: COLORS[a.color] }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setEditingText({ id: a.id, value: a.text })}
+              title="Düzenlemek için tıklayın"
+            >
+              {a.text}
+            </button>
+          ),
+        )}
+
+        {previewBox && (
+          <div
+            className="pointer-events-none absolute"
+            style={{
+              ...boxStyle(previewBox),
+              ...(drag?.kind === 'redact'
+                ? { background: 'rgba(0,0,0,0.7)' }
+                : drag?.kind === 'crop'
+                  ? { outline: '2px dashed white' }
+                  : { border: `3px dashed ${COLORS[color]}`, borderRadius: drag?.kind === 'circle' ? '9999px' : 0 }),
+            }}
+          />
+        )}
+        {previewLine && (
+          <svg
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            viewBox="0 0 1 1"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <line
+              x1={previewLine.start.x}
+              y1={previewLine.start.y}
+              x2={previewLine.current.x}
+              y2={previewLine.current.y}
+              stroke={COLORS[color]}
+              strokeWidth={2}
+              strokeDasharray="0.01 0.01"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        )}
+
+        {mode === 'crop' && step.crop && !handleDrag && (
+          <>
+            {(
+              [
+                ['tl', step.crop.x, step.crop.y, { x: step.crop.x + step.crop.width, y: step.crop.y + step.crop.height }],
+                ['tr', step.crop.x + step.crop.width, step.crop.y, { x: step.crop.x, y: step.crop.y + step.crop.height }],
+                ['bl', step.crop.x, step.crop.y + step.crop.height, { x: step.crop.x + step.crop.width, y: step.crop.y }],
+                ['br', step.crop.x + step.crop.width, step.crop.y + step.crop.height, { x: step.crop.x, y: step.crop.y }],
+              ] as const
+            ).map(([key, hx, hy, anchor]) => (
+              <div
+                key={key}
+                className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize rounded-sm border-2 border-white bg-zinc-900"
+                style={{ left: percent(hx), top: percent(hy) }}
+                onPointerDown={(e) => startHandleDrag(e, anchor)}
+                onPointerMove={moveDraw}
+                onPointerUp={finishDraw}
+              />
+            ))}
+          </>
+        )}
       </div>
 
       <div className="p-4">

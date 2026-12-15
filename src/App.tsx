@@ -1,13 +1,62 @@
+import { useEffect, useRef } from 'react'
 import { ExportBar } from './components/ExportBar'
 import { ManualCapture } from './components/ManualCapture'
 import { StepCard } from './components/StepCard'
 import { VideoDropzone } from './components/VideoDropzone'
 import { useVideoProcessor } from './hooks/useVideoProcessor'
 
+const iconButton =
+  'rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:pointer-events-none disabled:opacity-30 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+
+function UndoIcon({ redo }: { redo?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`h-4 w-4 ${redo ? '-scale-x-100' : ''}`} aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M7 7 3 11l4 4M3 11h11a6 6 0 0 1 0 12h-2"
+      />
+    </svg>
+  )
+}
+
 export default function App() {
-  const { steps, video, progress, error, warning, process, update, reorder, remove, addManual } = useVideoProcessor()
+  const {
+    steps,
+    video,
+    progress,
+    error,
+    warning,
+    process,
+    update,
+    reorder,
+    reorderTo,
+    remove,
+    addManual,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  } = useVideoProcessor()
 
   const unchecked = steps.filter((step) => step.needsCheck).length
+  const dragIndex = useRef<number | null>(null)
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
+      e.preventDefault()
+      if (e.shiftKey) redo()
+      else undo()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [undo, redo])
 
   return (
     <div className="min-h-dvh bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-100">
@@ -52,6 +101,14 @@ export default function App() {
                   {unchecked} kontrol bekliyor
                 </span>
               )}
+              <div className="ml-auto flex gap-0.5">
+                <button className={iconButton} disabled={!canUndo} onClick={undo} aria-label="Geri al" title="Geri al (Ctrl+Z)">
+                  <UndoIcon />
+                </button>
+                <button className={iconButton} disabled={!canRedo} onClick={redo} aria-label="İleri al" title="İleri al (Ctrl+Shift+Z)">
+                  <UndoIcon redo />
+                </button>
+              </div>
             </div>
             <ExportBar steps={steps} />
             <ManualCapture key={video.name + video.lastModified} file={video} onCapture={addManual} />
@@ -68,6 +125,14 @@ export default function App() {
               onChange={(changes) => update(step.id, changes)}
               onMove={(delta) => reorder(index, delta)}
               onDelete={() => remove(step)}
+              onDragStart={() => {
+                dragIndex.current = index
+              }}
+              onDragOver={() => {}}
+              onDrop={() => {
+                if (dragIndex.current !== null) reorderTo(dragIndex.current, index)
+                dragIndex.current = null
+              }}
             />
           ))}
         </ol>

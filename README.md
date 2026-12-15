@@ -8,9 +8,14 @@ Video hiçbir sunucuya gönderilmez, tüm işlem tarayıcıda yapılır. Üyelik
 ## Özellikler
 
 - MP4 / WebM ekran kaydından adımları bulur
-- Windows fare okunu tanıyıp tıklanan yeri kırmızı kutuyla işaretler
-- Editör: başlık ve açıklama, sıralama, silme, kutuyu taşıma, videodan elle adım ekleme
+- Windows fare okunu tanıyıp tıklanan yeri işaretler
+- Şekil araçları: kutu, çember, ok, çizgi, metin — 5 renkten seçilir
+- Kırpma: görüntünün istenmeyen kenarları atılır, tutamaçla ayarlanır
 - Hassas bilgiyi düz siyah kutuyla kapatma (çıktıda altındaki pikseller bulunmaz)
+- Editör: başlık ve açıklama, sürükleyerek ya da yukarı/aşağı ile sıralama, silme,
+  videodan elle adım ekleme, geri al / ileri al (Ctrl+Z)
+- Aynı video tekrar bırakılırsa (sayfa yenilense bile) şekiller ve başlıklar zaman
+  damgasına göre eşleştirilip geri getirilir — orijinal video hiç saklanmaz
 - Türkçe karakterleri destekleyen PDF çıktısı
 
 ## Çalıştırma
@@ -61,7 +66,9 @@ flowchart LR
 - Yalnızca standart beyaz Windows oku tanınır. El, yazı imleci ve özel temalar tanınmaz.
 - Ekranda değişiklik yaratmayan tıklama bulunamaz (elle eklenebilir).
 - Sürekli hareket eden ekranlar (oyun, video) desteklenmez.
-- Düzenlemeler kaydedilmez; sayfa yenilenirse ya da yeni video bırakılırsa silinir.
+- Düzenlemeler yalnızca aynı video dosyası (ad, boyut, değiştirme tarihi) tekrar
+  bırakıldığında geri gelir; farklı bir video ya da dışa aktarılmış PDF'ten geri
+  yükleme yoktur.
 
 ## Doğruluk
 

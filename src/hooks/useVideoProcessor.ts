@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { applyChanges, insertByTime, move } from '../core/editing'
+import { findDraftStep, loadDraft, saveDraft, videoSignature, type DraftStep } from '../core/draft'
+import { applyChanges, insertByTime, move, moveTo } from '../core/editing'
 import { extractFrames } from '../core/frameExtractor'
 import { frameTimes } from '../core/frameTimes'
 import type { DetectedStep } from '../core/stepDetector'
@@ -9,6 +10,7 @@ import type { DetectorRequest } from '../workers/detector.worker'
 const FPS = 2
 const ANALYSIS_WIDTH = 960
 const LONG_VIDEO_SECONDS = 600
+const HISTORY_LIMIT = 50
 
 export type ViewStep = GuideStep & { url: string }
 
@@ -72,13 +74,22 @@ async function buildSteps(
       timestamp: step.time,
       image: images.get(step.imageTime)!,
       url: URL.createObjectURL(images.get(step.imageTime)!),
-      box: step.box && {
-        x: step.box.x / analysis.width,
-        y: step.box.y / analysis.height,
-        width: step.box.width / analysis.width,
-        height: step.box.height / analysis.height,
-      },
-      redactions: [],
+      annotations: step.box
+        ? [
+            {
+              id: crypto.randomUUID(),
+              kind: 'box' as const,
+              color: 'red' as const,
+              box: {
+                x: step.box.x / analysis.width,
+                y: step.box.y / analysis.height,
+                width: step.box.width / analysis.width,
+                height: step.box.height / analysis.height,
+              },
+            },
+          ]
+        : [],
+      crop: null,
       needsCheck: !step.box,
       title: '',
       description: '',
@@ -88,13 +99,47 @@ async function buildSteps(
   }
 }
 
+function toDraftSteps(steps: ViewStep[]): DraftStep[] {
+  return steps.map((s) => ({ timestamp: s.timestamp, annotations: s.annotations, crop: s.crop, title: s.title, description: s.description }))
+}
+
 export function useVideoProcessor() {
   const [steps, setSteps] = useState<ViewStep[]>([])
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
   const [warning, setWarning] = useState('')
   const [video, setVideo] = useState<File | null>(null) // analizi biten video
+  const [past, setPast] = useState<ViewStep[][]>([])
+  const [future, setFuture] = useState<ViewStep[][]>([])
   const controller = useRef<AbortController>(null)
+  const signature = useRef<string | null>(null)
+
+  // gecmise eklemeden dogrudan gosterilen durumu degistirir (video degisimi, geri al/ileri al)
+  function replace(next: ViewStep[]) {
+    setSteps(next)
+    if (signature.current) saveDraft(signature.current, toDraftSteps(next))
+  }
+
+  // kullanicinin yaptigi bir degisikligi gecmise ekleyip uygular
+  function commit(next: ViewStep[]) {
+    setPast((all) => [...all, steps].slice(-HISTORY_LIMIT))
+    setFuture([])
+    replace(next)
+  }
+
+  function undo() {
+    if (past.length === 0) return
+    setFuture((all) => [steps, ...all])
+    setPast((all) => all.slice(0, -1))
+    replace(past[past.length - 1])
+  }
+
+  function redo() {
+    if (future.length === 0) return
+    setPast((all) => [...all, steps])
+    setFuture((all) => all.slice(1))
+    replace(future[0])
+  }
 
   async function process(file: File) {
     controller.current?.abort()
@@ -103,6 +148,8 @@ export function useVideoProcessor() {
     steps.forEach((step) => URL.revokeObjectURL(step.url))
     setSteps([])
     setVideo(null)
+    setPast([])
+    setFuture([])
     setError('')
     setWarning('')
     setProgress('Video açılıyor')
@@ -116,7 +163,17 @@ export function useVideoProcessor() {
         () => setWarning('Video 10 dakikadan uzun, işlem yavaş olabilir.'),
       )
       if (current.signal.aborted) return
-      setSteps(result)
+      signature.current = videoSignature(file)
+      const draft = loadDraft(signature.current)
+      const merged = draft
+        ? result.map((step) => {
+            const found = findDraftStep(draft, step.timestamp)
+            return found
+              ? { ...step, annotations: found.annotations, crop: found.crop, title: found.title, description: found.description, needsCheck: false }
+              : step
+          })
+        : result
+      setSteps(merged)
       setVideo(file)
       setProgress('')
     } catch (e) {
@@ -127,16 +184,20 @@ export function useVideoProcessor() {
   }
 
   function update(id: string, changes: Partial<ViewStep>) {
-    setSteps((all) => all.map((step) => (step.id === id ? applyChanges(step, changes) : step)))
+    commit(steps.map((step) => (step.id === id ? applyChanges(step, changes) : step)))
   }
 
   function reorder(index: number, delta: -1 | 1) {
-    setSteps((all) => move(all, index, delta))
+    commit(move(steps, index, delta))
+  }
+
+  function reorderTo(from: number, to: number) {
+    commit(moveTo(steps, from, to))
   }
 
   function remove(step: ViewStep) {
     URL.revokeObjectURL(step.url)
-    setSteps((all) => all.filter((other) => other.id !== step.id))
+    commit(steps.filter((other) => other.id !== step.id))
   }
 
   function addManual(image: Blob, timestamp: number) {
@@ -146,14 +207,30 @@ export function useVideoProcessor() {
       timestamp,
       image,
       url: URL.createObjectURL(image),
-      box: null,
-      redactions: [],
+      annotations: [],
+      crop: null,
       needsCheck: false,
       title: '',
       description: '',
     }
-    setSteps((all) => insertByTime(all, step))
+    commit(insertByTime(steps, step))
   }
 
-  return { steps, video, progress, error, warning, process, update, reorder, remove, addManual }
+  return {
+    steps,
+    video,
+    progress,
+    error,
+    warning,
+    process,
+    update,
+    reorder,
+    reorderTo,
+    remove,
+    addManual,
+    undo,
+    redo,
+    canUndo: past.length > 0,
+    canRedo: future.length > 0,
+  }
 }

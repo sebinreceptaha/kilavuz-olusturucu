@@ -22,7 +22,7 @@ async function download(title: string, steps: GuideStep[]) {
   ])
   const pages = []
   for (const step of steps) {
-    const rendered = await renderStep(step.image, step.box, step.redactions)
+    const rendered = await renderStep(step.image, step.annotations, step.crop)
     pages.push({ title: step.title, description: step.description, ...rendered })
   }
   const name = title.replace(/[\\/:*?"<>|]/g, '').trim() || 'kilavuz'
