@@ -477,7 +477,8 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 px-4 pt-3">
+      <div className="space-y-2 px-4 pt-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="inline-flex flex-wrap rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700">
           {KINDS.map((value) => (
             <button
@@ -522,24 +523,29 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
             ))}
           </div>
         )}
+      </div>
 
-        {step.crop && (
-          <button
-            className="rounded-md px-2 py-1 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-            onClick={() => onChange({ crop: null })}
-          >
-            Kırpmayı kaldır
-          </button>
-        )}
+      {(hasContent || step.crop) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {hasContent && (
+            <button
+              className="rounded-md px-2 py-1 text-sm text-zinc-500 hover:bg-red-50 hover:text-red-700 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              onClick={clearAll}
+            >
+              Tümünü temizle
+            </button>
+          )}
 
-        {hasContent && (
-          <button
-            className="ml-auto rounded-md px-2 py-1 text-sm text-zinc-500 hover:bg-red-50 hover:text-red-700 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-            onClick={clearAll}
-          >
-            Tümünü temizle
-          </button>
-        )}
+          {step.crop && (
+            <button
+              className="rounded-md px-2 py-1 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              onClick={() => onChange({ crop: null })}
+            >
+              Kırpmayı kaldır
+            </button>
+          )}
+        </div>
+      )}
       </div>
 
       {step.needsCheck && (

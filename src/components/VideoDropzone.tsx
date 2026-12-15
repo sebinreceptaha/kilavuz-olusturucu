@@ -33,10 +33,10 @@ export function VideoDropzone({ onFile }: { onFile: (file: File) => void }) {
         />
       </svg>
       <span className="font-medium text-zinc-700 dark:text-zinc-200">Videoyu buraya sürükle ya da tıklayıp seç</span>
-      <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">MP4 · WEBM — cihazınızdan çıkmaz</span>
+      <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">Her video formatı — cihazınızdan çıkmaz</span>
       <input
         type="file"
-        accept="video/mp4,video/webm"
+        accept="video/*"
         className="sr-only"
         onChange={(e) => {
           const file = e.target.files?.[0]

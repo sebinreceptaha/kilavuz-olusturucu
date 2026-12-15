@@ -201,6 +201,10 @@ export function useVideoProcessor() {
     commit(steps.filter((other) => other.id !== step.id))
   }
 
+  function removeAll() {
+    commit([])
+  }
+
   function addManual(image: Blob, timestamp: number) {
     const step: ViewStep = {
       id: crypto.randomUUID(),
@@ -228,6 +232,7 @@ export function useVideoProcessor() {
     reorder,
     reorderTo,
     remove,
+    removeAll,
     addManual,
     undo,
     redo,

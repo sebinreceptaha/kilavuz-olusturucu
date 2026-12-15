@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExportBar } from './components/ExportBar'
+import { ControlPanel } from './components/ControlPanel'
 import { InfoPanel } from './components/InfoPanel'
 import { ManualCapture } from './components/ManualCapture'
 import { StepCard } from './components/StepCard'
 import { VideoDropzone } from './components/VideoDropzone'
 import { useDarkMode } from './hooks/useDarkMode'
 import { useVideoProcessor } from './hooks/useVideoProcessor'
-
-const iconButton =
-  'rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:pointer-events-none disabled:opacity-30 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
 
 const cornerButton =
   'flex h-9 w-9 items-center justify-center rounded-full border border-zinc-300 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
@@ -46,21 +43,6 @@ function MoonIcon() {
   )
 }
 
-function UndoIcon({ redo }: { redo?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" className={`h-4 w-4 ${redo ? '-scale-x-100' : ''}`} aria-hidden="true">
-      <path
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M7 7 3 11l4 4M3 11h11a6 6 0 0 1 0 12h-2"
-      />
-    </svg>
-  )
-}
-
 export default function App() {
   const {
     steps,
@@ -73,6 +55,7 @@ export default function App() {
     reorder,
     reorderTo,
     remove,
+    removeAll,
     addManual,
     undo,
     redo,
@@ -84,6 +67,45 @@ export default function App() {
   const dragIndex = useRef<number | null>(null)
   const { dark, toggle: toggleDark } = useDarkMode()
   const [infoOpen, setInfoOpen] = useState(false)
+
+  // surukleme kenara yaklasinca sayfayi kaydirir: HTML5 dnd varsayilan olarak
+  // bunu yapmaz, bu yuzden sadece ekrandaki komsu adimlarla yer degistirilebilirdi
+  useEffect(() => {
+    const EDGE = 80
+    const MAX_SPEED = 18
+    let dragging = false
+    let lastY = 0
+    let frame = 0
+
+    function tick() {
+      if (!dragging) return
+      if (lastY < EDGE) window.scrollBy(0, -MAX_SPEED * (1 - lastY / EDGE))
+      else if (lastY > window.innerHeight - EDGE) window.scrollBy(0, MAX_SPEED * (1 - (window.innerHeight - lastY) / EDGE))
+      frame = requestAnimationFrame(tick)
+    }
+
+    function onDragOver(e: DragEvent) {
+      lastY = e.clientY
+      if (!dragging) {
+        dragging = true
+        frame = requestAnimationFrame(tick)
+      }
+    }
+    function stop() {
+      dragging = false
+      cancelAnimationFrame(frame)
+    }
+
+    window.addEventListener('dragover', onDragOver)
+    window.addEventListener('dragend', stop)
+    window.addEventListener('drop', stop)
+    return () => {
+      window.removeEventListener('dragover', onDragOver)
+      window.removeEventListener('dragend', stop)
+      window.removeEventListener('drop', stop)
+      cancelAnimationFrame(frame)
+    }
+  }, [])
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -151,25 +173,15 @@ export default function App() {
 
         {video && (
           <div className="mt-6 space-y-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                {steps.length > 0 ? `${steps.length} adım` : 'Adım yok'}
-              </span>
-              {unchecked > 0 && (
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-mono text-xs font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-                  {unchecked} kontrol bekliyor
-                </span>
-              )}
-              <div className="ml-auto flex gap-0.5">
-                <button className={iconButton} disabled={!canUndo} onClick={undo} aria-label="Geri al" title="Geri al (Ctrl+Z)">
-                  <UndoIcon />
-                </button>
-                <button className={iconButton} disabled={!canRedo} onClick={redo} aria-label="İleri al" title="İleri al (Ctrl+Shift+Z)">
-                  <UndoIcon redo />
-                </button>
-              </div>
-            </div>
-            <ExportBar steps={steps} />
+            <ControlPanel
+              steps={steps}
+              unchecked={unchecked}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              undo={undo}
+              redo={redo}
+              removeAll={removeAll}
+            />
             <ManualCapture key={video.name + video.lastModified} file={video} onCapture={addManual} />
           </div>
         )}
