@@ -17,7 +17,7 @@ function triggerDownload(blob: Blob, filename: string) {
   a.href = url
   a.download = filename
   a.click()
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
 function fileName(step: Pick<GuideStep, 'title'>, index: number): string {

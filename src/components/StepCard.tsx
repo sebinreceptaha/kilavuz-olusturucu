@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 import { COLORS } from '../core/canvasAnnotator'
 import { boxAt, boxFromDrag } from '../core/editing'
 import type { Annotation, AnnotationColor, Box, Point } from '../core/types'
@@ -11,6 +11,10 @@ interface Props {
   onChange: (changes: Partial<ViewStep>) => void
   onMove: (delta: -1 | 1) => void
   onDelete: () => void
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
   onDragStart: () => void
   onDragOver: () => void
   onDrop: () => void
@@ -66,11 +70,6 @@ const clampBox = (b: Box): Box => ({ ...b, x: clamp01(b.x), y: clamp01(b.y) })
 const percent = (value: number) => `${value * 100}%`
 const boxStyle = (box: Box) => ({ left: percent(box.x), top: percent(box.y), width: percent(box.width), height: percent(box.height) })
 
-function pointIn(e: PointerEvent<HTMLElement>): Point {
-  const rect = e.currentTarget.getBoundingClientRect()
-  return clampPoint({ x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height })
-}
-
 function moved(a: Point, b: Point): boolean {
   return Math.abs(a.x - b.x) > MIN_DRAG || Math.abs(a.y - b.y) > MIN_DRAG
 }
@@ -84,6 +83,18 @@ function ArrowIcon({ direction }: { direction: 'up' | 'down' }) {
       <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="m6 15 6-6 6 6" />
     </svg>
   )
+}
+
+function UndoIcon({ redo }: { redo?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`h-5 w-5 ${redo ? '-scale-x-100' : ''}`} aria-hidden="true">
+      <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M7 7 3 11l4 4M3 11h11a6 6 0 0 1 0 12h-2" />
+    </svg>
+  )
+}
+
+function Divider() {
+  return <span className="mx-1 h-5 w-px self-center bg-zinc-200 dark:bg-zinc-800" aria-hidden="true" />
 }
 
 function TrashIcon() {
@@ -169,7 +180,7 @@ type EditDrag =
   | { target: 'text'; id: string; wasSelected: boolean; origin: Point; start: Point; current: Point }
   | { target: 'text-resize'; id: string; origin: Point; current: Point }
 
-export function StepCard({ step, index, count, onChange, onMove, onDelete, onDragStart, onDragOver, onDrop }: Props) {
+export function StepCard({ step, index, count, onChange, onMove, onDelete, canUndo, canRedo, onUndo, onRedo, onDragStart, onDragOver, onDrop }: Props) {
   const [mode, setModeRaw] = useState<Kind>('box')
   const [color, setColor] = useState<AnnotationColor>('red')
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -178,6 +189,14 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
   const [selected, setSelected] = useState<string | null>(null)
   const [editingText, setEditingText] = useState<{ id: string; value: string } | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const surface = useRef<HTMLDivElement>(null)
+
+  // koordinat her zaman gorsel alanina gore olculur; olay bir sekil/tutamac uzerinde
+  // dogsa bile currentTarget o ogenin kutusu olur ve konum yanlis hesaplanirdi
+  function pointIn(e: PointerEvent<HTMLElement>): Point {
+    const rect = surface.current!.getBoundingClientRect()
+    return clampPoint({ x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height })
+  }
 
   function setMode(value: Kind) {
     setSelected(null)
@@ -444,16 +463,14 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
           />
         </div>
 
-        <div className="flex shrink-0 gap-0.5">
-          <button
-            className={iconButton}
-            disabled={downloading}
-            onClick={handleDownload}
-            aria-label="Görseli indir"
-            title="Bu adımın görselini indir"
-          >
-            <DownloadIcon />
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button className={iconButton} disabled={!canUndo} onClick={onUndo} aria-label="Bu adımda geri al" title="Bu adımda geri al">
+            <UndoIcon />
           </button>
+          <button className={iconButton} disabled={!canRedo} onClick={onRedo} aria-label="Bu adımda ileri al" title="Bu adımda ileri al">
+            <UndoIcon redo />
+          </button>
+          <Divider />
           <button className={iconButton} disabled={index === 0} onClick={() => onMove(-1)} aria-label="Yukarı taşı" title="Yukarı taşı">
             <ArrowIcon direction="up" />
           </button>
@@ -466,6 +483,17 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
           >
             <ArrowIcon direction="down" />
           </button>
+          <Divider />
+          <button
+            className={iconButton}
+            disabled={downloading}
+            onClick={handleDownload}
+            aria-label="Görseli indir"
+            title="Bu adımın görselini indir"
+          >
+            <DownloadIcon />
+          </button>
+          <Divider />
           <button
             className={`${iconButton} hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/50 dark:hover:text-red-400`}
             onClick={onDelete}
@@ -552,6 +580,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
       )}
 
       <div
+        ref={surface}
         className="relative mx-4 mt-3 touch-none overflow-hidden rounded-lg bg-zinc-100 select-none dark:bg-zinc-900"
         style={{ cursor: mode === 'text' ? 'text' : 'crosshair' }}
         onPointerDown={startDraw}
@@ -834,8 +863,6 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
                 className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize rounded-sm border-2 border-white bg-zinc-900"
                 style={{ left: percent(hx), top: percent(hy) }}
                 onPointerDown={(e) => startHandleDrag(e, anchor)}
-                onPointerMove={moveDraw}
-                onPointerUp={finishDraw}
               />
             ))}
           </>

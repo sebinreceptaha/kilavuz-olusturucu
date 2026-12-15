@@ -59,6 +59,10 @@ export default function App() {
     addManual,
     undo,
     redo,
+    stepUndo,
+    stepRedo,
+    canStepUndo,
+    canStepRedo,
     canUndo,
     canRedo,
   } = useVideoProcessor()
@@ -75,10 +79,16 @@ export default function App() {
     const MAX_SPEED = 18
     let dragging = false
     let lastY = 0
+    let lastEvent = 0
     let frame = 0
 
     function tick() {
-      if (!dragging) return
+      // dragover surukleme suresince duzenli gelir; sayfadan cikip birakilan dis
+      // suruklemelerde dragend/drop hic gelmez, olaylar kesilince dongu kendini durdurur
+      if (!dragging || performance.now() - lastEvent > 800) {
+        dragging = false
+        return
+      }
       if (lastY < EDGE) window.scrollBy(0, -MAX_SPEED * (1 - lastY / EDGE))
       else if (lastY > window.innerHeight - EDGE) window.scrollBy(0, MAX_SPEED * (1 - (window.innerHeight - lastY) / EDGE))
       frame = requestAnimationFrame(tick)
@@ -86,6 +96,7 @@ export default function App() {
 
     function onDragOver(e: DragEvent) {
       lastY = e.clientY
+      lastEvent = performance.now()
       if (!dragging) {
         dragging = true
         frame = requestAnimationFrame(tick)
@@ -196,6 +207,10 @@ export default function App() {
               onChange={(changes) => update(step.id, changes)}
               onMove={(delta) => reorder(index, delta)}
               onDelete={() => remove(step)}
+              canUndo={canStepUndo(step.id)}
+              canRedo={canStepRedo(step.id)}
+              onUndo={() => stepUndo(step.id)}
+              onRedo={() => stepRedo(step.id)}
               onDragStart={() => {
                 dragIndex.current = index
               }}

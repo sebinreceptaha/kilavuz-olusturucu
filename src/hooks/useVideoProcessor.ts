@@ -14,6 +14,18 @@ const HISTORY_LIMIT = 50
 
 export type ViewStep = GuideStep & { url: string }
 
+// adim basina geri al/ileri al yalnizca kullanicinin duzenledigi alanlari tutar
+type Editable = Pick<ViewStep, 'annotations' | 'crop' | 'title' | 'description' | 'needsCheck'>
+interface StepHistory {
+  past: Editable[]
+  future: Editable[]
+}
+const TEXT_COALESCE_MS = 1200
+
+function pickEditable(step: ViewStep): Editable {
+  return { annotations: step.annotations, crop: step.crop, title: step.title, description: step.description, needsCheck: step.needsCheck }
+}
+
 function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Görüntü oluşturulamadı.'))), 'image/jpeg', 0.85),
@@ -113,6 +125,8 @@ export function useVideoProcessor() {
   const [future, setFuture] = useState<ViewStep[][]>([])
   const controller = useRef<AbortController>(null)
   const signature = useRef<string | null>(null)
+  const [stepHistory, setStepHistory] = useState<Record<string, StepHistory>>({})
+  const lastTextEdit = useRef<{ id: string; key: string; time: number } | null>(null)
 
   // gecmise eklemeden dogrudan gosterilen durumu degistirir (video degisimi, geri al/ileri al)
   function replace(next: ViewStep[]) {
@@ -127,8 +141,46 @@ export function useVideoProcessor() {
     replace(next)
   }
 
+  // baslik/aciklamada art arda yazilan harfler tek geri al adimi sayilir
+  function recordStepEdit(step: ViewStep, changes: Partial<ViewStep>) {
+    const keys = Object.keys(changes)
+    const textOnly = keys.every((k) => k === 'title' || k === 'description')
+    const key = keys.join()
+    const now = Date.now()
+    const last = lastTextEdit.current
+    const coalesce = textOnly && last !== null && last.id === step.id && last.key === key && now - last.time < TEXT_COALESCE_MS
+    lastTextEdit.current = textOnly ? { id: step.id, key, time: now } : null
+    if (coalesce) return
+    setStepHistory((all) => {
+      const current = all[step.id] ?? { past: [], future: [] }
+      return { ...all, [step.id]: { past: [...current.past, pickEditable(step)].slice(-HISTORY_LIMIT), future: [] } }
+    })
+  }
+
+  function stepUndo(id: string) {
+    const history = stepHistory[id]
+    const step = steps.find((s) => s.id === id)
+    if (!history || history.past.length === 0 || !step) return
+    const previous = history.past[history.past.length - 1]
+    setStepHistory((all) => ({ ...all, [id]: { past: history.past.slice(0, -1), future: [pickEditable(step), ...history.future] } }))
+    lastTextEdit.current = null
+    commit(steps.map((s) => (s.id === id ? { ...s, ...previous } : s)))
+  }
+
+  function stepRedo(id: string) {
+    const history = stepHistory[id]
+    const step = steps.find((s) => s.id === id)
+    if (!history || history.future.length === 0 || !step) return
+    const next = history.future[0]
+    setStepHistory((all) => ({ ...all, [id]: { past: [...history.past, pickEditable(step)], future: history.future.slice(1) } }))
+    lastTextEdit.current = null
+    commit(steps.map((s) => (s.id === id ? { ...s, ...next } : s)))
+  }
+
+  // genel geri al tum adimlari birden geri getirir; adim gecmisleri bununla tutarsiz kalir, sifirlanir
   function undo() {
     if (past.length === 0) return
+    setStepHistory({})
     setFuture((all) => [steps, ...all])
     setPast((all) => all.slice(0, -1))
     replace(past[past.length - 1])
@@ -136,6 +188,7 @@ export function useVideoProcessor() {
 
   function redo() {
     if (future.length === 0) return
+    setStepHistory({})
     setPast((all) => [...all, steps])
     setFuture((all) => all.slice(1))
     replace(future[0])
@@ -150,6 +203,7 @@ export function useVideoProcessor() {
     setVideo(null)
     setPast([])
     setFuture([])
+    setStepHistory({})
     setError('')
     setWarning('')
     setProgress('Video açılıyor')
@@ -184,6 +238,8 @@ export function useVideoProcessor() {
   }
 
   function update(id: string, changes: Partial<ViewStep>) {
+    const step = steps.find((other) => other.id === id)
+    if (step) recordStepEdit(step, changes)
     commit(steps.map((step) => (step.id === id ? applyChanges(step, changes) : step)))
   }
 
@@ -202,6 +258,16 @@ export function useVideoProcessor() {
   }
 
   function clearAllContent() {
+    lastTextEdit.current = null
+    setStepHistory((all) => {
+      const next = { ...all }
+      for (const step of steps) {
+        if (step.annotations.length === 0 && step.crop === null) continue
+        const current = next[step.id] ?? { past: [], future: [] }
+        next[step.id] = { past: [...current.past, pickEditable(step)].slice(-HISTORY_LIMIT), future: [] }
+      }
+      return next
+    })
     commit(steps.map((step) => ({ ...step, annotations: [], crop: null })))
   }
 
@@ -236,6 +302,10 @@ export function useVideoProcessor() {
     addManual,
     undo,
     redo,
+    stepUndo,
+    stepRedo,
+    canStepUndo: (id: string) => (stepHistory[id]?.past.length ?? 0) > 0,
+    canStepRedo: (id: string) => (stepHistory[id]?.future.length ?? 0) > 0,
     canUndo: past.length > 0,
     canRedo: future.length > 0,
   }
