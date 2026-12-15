@@ -5,12 +5,13 @@ import { extractFrames } from '../core/frameExtractor'
 import { frameTimes } from '../core/frameTimes'
 import type { DetectedStep } from '../core/stepDetector'
 import type { GuideStep } from '../core/types'
-import type { DetectorRequest } from '../workers/detector.worker'
+import type { DetectorRequest, DetectorResponse } from '../workers/detector.worker'
 
 const FPS = 2
 const ANALYSIS_WIDTH = 960
 const LONG_VIDEO_SECONDS = 600
 const HISTORY_LIMIT = 50
+const MAX_IN_FLIGHT = 2 // worker'a ayni anda verilen kare sayisi; tam cozunurluklu kareler bellegi doldurmasin
 
 export type ViewStep = GuideStep & { url: string }
 
@@ -40,6 +41,28 @@ async function buildSteps(
 ): Promise<ViewStep[]> {
   const worker = new Worker(new URL('../workers/detector.worker.ts', import.meta.url), { type: 'module' })
   const send = (message: DetectorRequest, transfer: Transferable[] = []) => worker.postMessage(message, transfer)
+  let inFlight = 0
+  let failure: Error | null = null
+  let wake: (() => void) | null = null
+  let onResult: ((steps: DetectedStep[]) => void) | null = null
+  let onFailure: ((error: Error) => void) | null = null
+  worker.onmessage = (e: MessageEvent<DetectorResponse>) => {
+    if (e.data.type === 'ack') {
+      inFlight--
+      wake?.()
+    } else {
+      onResult?.(e.data.steps)
+    }
+  }
+  worker.onerror = () => {
+    failure = new Error('Analiz sırasında hata oluştu.')
+    wake?.()
+    onFailure?.(failure)
+  }
+  const drain = async (limit: number) => {
+    while (inFlight > limit && !failure) await new Promise<void>((resolve) => (wake = resolve))
+    if (failure) throw failure
+  }
   try {
     const analysis = document.createElement('canvas')
     const context = analysis.getContext('2d', { willReadFrequently: true })!
@@ -62,13 +85,18 @@ async function buildSteps(
         { type: 'frame', rgba, width, height, full, fullWidth, fullHeight, time: frame.time },
         [rgba.buffer, full.buffer],
       )
+      inFlight++
+      await drain(MAX_IN_FLIGHT)
       onProgress(`Analiz: ${++done} / ${frame.total} kare`)
     }
+    await drain(0)
 
+    onProgress('Adımlar belirleniyor')
     const detected = await new Promise<DetectedStep[]>((resolve, reject) => {
-      worker.onmessage = (e: MessageEvent<DetectedStep[]>) => resolve(e.data)
-      worker.onerror = () => reject(new Error('Analiz sırasında hata oluştu.'))
-      send({ type: 'finish' })
+      onResult = resolve
+      onFailure = reject
+      if (failure) reject(failure)
+      else send({ type: 'finish' })
     })
 
     // secilen anlar ikinci gecisle tam cozunurlukte alinir, tum kareler bellekte tutulmaz

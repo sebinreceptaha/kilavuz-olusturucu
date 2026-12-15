@@ -43,6 +43,16 @@ function MoonIcon() {
   )
 }
 
+// metin her degistiginde (key) sifirlanir: ayni adimda 5 sn'den uzun kalindiginda gecen sureyi gosterir
+function Elapsed() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => setSeconds((value) => value + 1), 1000)
+    return () => clearInterval(id)
+  }, [])
+  return seconds >= 5 ? <span>· {seconds} sn</span> : null
+}
+
 export default function App() {
   const {
     steps,
@@ -178,6 +188,11 @@ export default function App() {
             <p className="flex items-center gap-2 font-mono text-sm text-zinc-500 dark:text-zinc-400">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-600" aria-hidden="true" />
               {progress}
+              <span
+                className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-300 border-t-red-600 dark:border-zinc-700 dark:border-t-red-500"
+                aria-hidden="true"
+              />
+              <Elapsed key={progress} />
             </p>
           )}
         </div>
