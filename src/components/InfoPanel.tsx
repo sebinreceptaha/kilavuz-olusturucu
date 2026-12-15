@@ -79,6 +79,17 @@ export function InfoPanel({ onClose }: { onClose: () => void }) {
               <li>Tarayıcınız videonun kodlamasını açamazsa (örneğin bazı MOV dosyaları) MP4 ya da WebM'e çevirmeniz gerekir.</li>
             </ul>
           </section>
+
+          <p className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <a
+              href="https://github.com/sebinreceptaha/kilavuz-olusturucu"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-red-600 hover:underline dark:text-red-500"
+            >
+              Projenin GitHub sayfası
+            </a>
+          </p>
         </div>
       </div>
     </div>
