@@ -80,7 +80,7 @@ const iconButton =
 
 function ArrowIcon({ direction }: { direction: 'up' | 'down' }) {
   return (
-    <svg viewBox="0 0 24 24" className={`h-4 w-4 ${direction === 'down' ? 'rotate-180' : ''}`} aria-hidden="true">
+    <svg viewBox="0 0 24 24" className={`h-5 w-5 ${direction === 'down' ? 'rotate-180' : ''}`} aria-hidden="true">
       <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="m6 15 6-6 6 6" />
     </svg>
   )
@@ -88,7 +88,7 @@ function ArrowIcon({ direction }: { direction: 'up' | 'down' }) {
 
 function TrashIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
       <path
         fill="none"
         stroke="currentColor"
@@ -103,7 +103,7 @@ function TrashIcon() {
 
 function DownloadIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
       <path
         fill="none"
         stroke="currentColor"
