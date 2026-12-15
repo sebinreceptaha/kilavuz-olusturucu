@@ -249,7 +249,7 @@ export function ControlPanel({ steps, unchecked, canUndo, canRedo, undo, redo, c
               Kapat
             </button>
           </div>
-          <iframe title="PDF önizleme" src={`${previewUrl}#toolbar=0`} className="min-h-0 flex-1 rounded-lg bg-white" />
+          <iframe title="PDF önizleme" src={previewUrl} className="min-h-0 flex-1 rounded-lg bg-white" />
         </div>
       )}
 
