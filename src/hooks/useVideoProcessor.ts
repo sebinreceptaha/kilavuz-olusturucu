@@ -201,8 +201,8 @@ export function useVideoProcessor() {
     commit(steps.filter((other) => other.id !== step.id))
   }
 
-  function removeAll() {
-    commit([])
+  function clearAllContent() {
+    commit(steps.map((step) => ({ ...step, annotations: [], crop: null })))
   }
 
   function addManual(image: Blob, timestamp: number) {
@@ -232,7 +232,7 @@ export function useVideoProcessor() {
     reorder,
     reorderTo,
     remove,
-    removeAll,
+    clearAllContent,
     addManual,
     undo,
     redo,

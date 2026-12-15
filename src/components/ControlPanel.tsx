@@ -3,6 +3,7 @@ import boldUrl from 'dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf?url'
 import regularUrl from 'dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url'
 import { renderStep } from '../core/canvasAnnotator'
 import type { GuideStep } from '../core/types'
+import { ConfirmDialog } from './ConfirmDialog'
 
 async function toBase64(url: string): Promise<string> {
   const response = await fetch(url)
@@ -122,16 +123,19 @@ interface Props {
   canRedo: boolean
   undo: () => void
   redo: () => void
-  removeAll: () => void
+  clearAllContent: () => void
 }
 
-export function ControlPanel({ steps, unchecked, canUndo, canRedo, undo, redo, removeAll }: Props) {
+export function ControlPanel({ steps, unchecked, canUndo, canRedo, undo, redo, clearAllContent }: Props) {
   const [title, setTitle] = useState('')
   const [pdfBusy, setPdfBusy] = useState(false)
   const [imagesBusy, setImagesBusy] = useState(false)
   const [previewBusy, setPreviewBusy] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [confirmClear, setConfirmClear] = useState(false)
+
+  const hasContent = steps.some((step) => step.annotations.length > 0 || step.crop !== null)
 
   async function handleDownloadPdf() {
     setPdfBusy(true)
@@ -198,15 +202,13 @@ export function ControlPanel({ steps, unchecked, canUndo, canRedo, undo, redo, r
           </button>
           <button
             className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm font-medium text-zinc-500 hover:bg-red-50 hover:text-red-700 disabled:pointer-events-none disabled:opacity-30 dark:text-zinc-400 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-            disabled={steps.length === 0}
-            onClick={() => {
-              if (window.confirm('Tüm adımları silmek istediğinizden emin misiniz?')) removeAll()
-            }}
-            aria-label="Tüm adımları sil"
-            title="Tüm adımları sil"
+            disabled={!hasContent}
+            onClick={() => setConfirmClear(true)}
+            aria-label="Tüm adımlardaki yazı ve çizimleri temizle"
+            title="Tüm adımlardaki yazı ve çizimleri temizle"
           >
             <TrashIcon />
-            Sil
+            Tümünü temizle
           </button>
         </div>
       </div>
@@ -247,8 +249,20 @@ export function ControlPanel({ steps, unchecked, canUndo, canRedo, undo, redo, r
               Kapat
             </button>
           </div>
-          <iframe title="PDF önizleme" src={previewUrl} className="min-h-0 flex-1 rounded-lg bg-white" />
+          <iframe title="PDF önizleme" src={`${previewUrl}#toolbar=0`} className="min-h-0 flex-1 rounded-lg bg-white" />
         </div>
+      )}
+
+      {confirmClear && (
+        <ConfirmDialog
+          message="Tüm adımlardaki yazı, çizim ve kırpmaları temizlemek istediğinizden emin misiniz? Adımların kendisi silinmeyecek."
+          confirmLabel="Temizle"
+          onConfirm={() => {
+            clearAllContent()
+            setConfirmClear(false)
+          }}
+          onCancel={() => setConfirmClear(false)}
+        />
       )}
     </div>
   )

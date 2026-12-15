@@ -55,7 +55,7 @@ export default function App() {
     reorder,
     reorderTo,
     remove,
-    removeAll,
+    clearAllContent,
     addManual,
     undo,
     redo,
@@ -180,7 +180,7 @@ export default function App() {
               canRedo={canRedo}
               undo={undo}
               redo={redo}
-              removeAll={removeAll}
+              clearAllContent={clearAllContent}
             />
             <ManualCapture key={video.name + video.lastModified} file={video} onCapture={addManual} />
           </div>
