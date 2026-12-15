@@ -66,6 +66,8 @@ export default function App() {
     reorderTo,
     remove,
     clearAllContent,
+    autoBoxes,
+    setAutoBoxes,
     addManual,
     undo,
     redo,
@@ -77,7 +79,7 @@ export default function App() {
     canRedo,
   } = useVideoProcessor()
 
-  const unchecked = steps.filter((step) => step.needsCheck).length
+  const unchecked = autoBoxes ? steps.filter((step) => step.needsCheck).length : 0
   const dragIndex = useRef<number | null>(null)
   const { dark, toggle: toggleDark } = useDarkMode()
   const [infoOpen, setInfoOpen] = useState(false)
@@ -207,6 +209,8 @@ export default function App() {
               undo={undo}
               redo={redo}
               clearAllContent={clearAllContent}
+              autoBoxes={autoBoxes}
+              onAutoBoxes={setAutoBoxes}
             />
             <ManualCapture key={video.name + video.lastModified} file={video} onCapture={addManual} />
           </div>
@@ -217,6 +221,7 @@ export default function App() {
             <StepCard
               key={step.id}
               step={step}
+              showCheck={autoBoxes}
               index={index}
               count={steps.length}
               onChange={(changes) => update(step.id, changes)}

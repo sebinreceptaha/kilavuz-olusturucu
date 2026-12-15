@@ -124,9 +124,11 @@ interface Props {
   undo: () => void
   redo: () => void
   clearAllContent: () => void
+  autoBoxes: boolean
+  onAutoBoxes: (on: boolean) => void
 }
 
-export function ControlPanel({ steps, unchecked, canUndo, canRedo, undo, redo, clearAllContent }: Props) {
+export function ControlPanel({ steps, unchecked, canUndo, canRedo, undo, redo, clearAllContent, autoBoxes, onAutoBoxes }: Props) {
   const [title, setTitle] = useState('')
   const [pdfBusy, setPdfBusy] = useState(false)
   const [imagesBusy, setImagesBusy] = useState(false)
@@ -219,6 +221,22 @@ export function ControlPanel({ steps, unchecked, canUndo, canRedo, undo, redo, c
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
+
+      <div className="mb-3 flex items-center gap-2">
+        <button
+          role="switch"
+          aria-checked={autoBoxes}
+          onClick={() => onAutoBoxes(!autoBoxes)}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${autoBoxes ? 'bg-red-600' : 'bg-zinc-300 dark:bg-zinc-700'}`}
+          aria-label="Otomatik kutular"
+        >
+          <span
+            className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${autoBoxes ? 'translate-x-4' : ''}`}
+          />
+        </button>
+        <span className="text-sm text-zinc-700 dark:text-zinc-300">Otomatik kutular</span>
+        <span className="text-xs text-zinc-500 dark:text-zinc-400">Videodaki tıklama yerlerine kırmızı kutu ekler</span>
+      </div>
 
       <div className="flex flex-wrap gap-2">
         <button className={actionButton} disabled={pdfBusy || steps.length === 0} onClick={handleDownloadPdf}>

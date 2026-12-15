@@ -6,6 +6,7 @@ import type { ViewStep } from '../hooks/useVideoProcessor'
 
 interface Props {
   step: ViewStep
+  showCheck: boolean
   index: number
   count: number
   onChange: (changes: Partial<ViewStep>) => void
@@ -181,7 +182,7 @@ type EditDrag =
   | { target: 'text'; id: string; wasSelected: boolean; origin: Point; start: Point; current: Point }
   | { target: 'text-resize'; id: string; origin: Point; current: Point }
 
-export function StepCard({ step, index, count, onChange, onMove, onDelete, canUndo, canRedo, onUndo, onRedo, onDragStart, onDragOver, onDrop }: Props) {
+export function StepCard({ step, showCheck, index, count, onChange, onMove, onDelete, canUndo, canRedo, onUndo, onRedo, onDragStart, onDragOver, onDrop }: Props) {
   const [mode, setModeRaw] = useState<Kind>('box')
   const [color, setColor] = useState<AnnotationColor>('red')
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -576,7 +577,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
       </div>
       </div>
 
-      {step.needsCheck && (
+      {showCheck && step.needsCheck && (
         <p className="mx-4 mt-3 flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
           Tıklanan yer bulunamadı. Doğru yere tıklayın ya da kutu gerekmiyorsa olduğu gibi bırakın.

@@ -4,7 +4,7 @@ import { applyChanges, insertByTime, move, moveTo } from '../core/editing'
 import { extractFrames } from '../core/frameExtractor'
 import { frameTimes } from '../core/frameTimes'
 import type { DetectedStep } from '../core/stepDetector'
-import type { GuideStep } from '../core/types'
+import type { Annotation, GuideStep } from '../core/types'
 import type { DetectorRequest, DetectorResponse } from '../workers/detector.worker'
 
 const FPS = 2
@@ -13,7 +13,8 @@ const LONG_VIDEO_SECONDS = 600
 const HISTORY_LIMIT = 50
 const MAX_IN_FLIGHT = 2 // worker'a ayni anda verilen kare sayisi; tam cozunurluklu kareler bellegi doldurmasin
 
-export type ViewStep = GuideStep & { url: string }
+// autoBox: videodaki tiklama yerinden tahmin edilen kutu; yalnizca "Otomatik kutular" acikken annotations'a eklenir
+export type ViewStep = GuideStep & { url: string; autoBox: Annotation | null }
 
 // adim basina geri al/ileri al yalnizca kullanicinin duzenledigi alanlari tutar
 type Editable = Pick<ViewStep, 'annotations' | 'crop' | 'title' | 'description' | 'needsCheck'>
@@ -114,21 +115,20 @@ async function buildSteps(
       timestamp: step.time,
       image: images.get(step.imageTime)!,
       url: URL.createObjectURL(images.get(step.imageTime)!),
-      annotations: step.box
-        ? [
-            {
-              id: crypto.randomUUID(),
-              kind: 'box' as const,
-              color: 'red' as const,
-              box: {
-                x: step.box.x / analysis.width,
-                y: step.box.y / analysis.height,
-                width: step.box.width / analysis.width,
-                height: step.box.height / analysis.height,
-              },
+      annotations: [],
+      autoBox: step.box
+        ? {
+            id: `auto-${step.time.toFixed(2)}`,
+            kind: 'box' as const,
+            color: 'red' as const,
+            box: {
+              x: step.box.x / analysis.width,
+              y: step.box.y / analysis.height,
+              width: step.box.width / analysis.width,
+              height: step.box.height / analysis.height,
             },
-          ]
-        : [],
+          }
+        : null,
       crop: null,
       needsCheck: !step.box,
       title: '',
@@ -153,6 +153,7 @@ export function useVideoProcessor() {
   const [future, setFuture] = useState<ViewStep[][]>([])
   const controller = useRef<AbortController>(null)
   const signature = useRef<string | null>(null)
+  const [autoBoxes, setAutoBoxesState] = useState(false)
   const [stepHistory, setStepHistory] = useState<Record<string, StepHistory>>({})
   const lastTextEdit = useRef<{ id: string; key: string; time: number } | null>(null)
 
@@ -247,14 +248,13 @@ export function useVideoProcessor() {
       if (current.signal.aborted) return
       signature.current = videoSignature(file)
       const draft = loadDraft(signature.current)
-      const merged = draft
-        ? result.map((step) => {
-            const found = findDraftStep(draft, step.timestamp)
-            return found
-              ? { ...step, annotations: found.annotations, crop: found.crop, title: found.title, description: found.description, needsCheck: false }
-              : step
-          })
-        : result
+      const merged = result.map((step) => {
+        const found = draft && findDraftStep(draft, step.timestamp)
+        if (found) {
+          return { ...step, annotations: found.annotations, crop: found.crop, title: found.title, description: found.description, needsCheck: false }
+        }
+        return autoBoxes && step.autoBox ? { ...step, annotations: [step.autoBox] } : step
+      })
       setSteps(merged)
       setVideo(file)
       setProgress('')
@@ -285,6 +285,21 @@ export function useVideoProcessor() {
     commit(steps.filter((other) => other.id !== step.id))
   }
 
+  function setAutoBoxes(on: boolean) {
+    setAutoBoxesState(on)
+    setStepHistory({})
+    commit(
+      steps.map((step) => {
+        const box = step.autoBox
+        if (!box) return step
+        const present = step.annotations.some((a) => a.id === box.id)
+        if (on && !present) return { ...step, annotations: [...step.annotations, box] }
+        if (!on && present) return { ...step, annotations: step.annotations.filter((a) => a.id !== box.id) }
+        return step
+      }),
+    )
+  }
+
   function clearAllContent() {
     lastTextEdit.current = null
     setStepHistory((all) => {
@@ -307,6 +322,7 @@ export function useVideoProcessor() {
       image,
       url: URL.createObjectURL(image),
       annotations: [],
+      autoBox: null,
       crop: null,
       needsCheck: false,
       title: '',
@@ -327,6 +343,8 @@ export function useVideoProcessor() {
     reorderTo,
     remove,
     clearAllContent,
+    autoBoxes,
+    setAutoBoxes,
     addManual,
     undo,
     redo,
