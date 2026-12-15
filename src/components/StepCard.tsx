@@ -21,10 +21,11 @@ interface Props {
 }
 
 type ShapeKind = 'box' | 'circle' | 'line' | 'arrow' | 'redact' | 'crop'
-type Kind = ShapeKind | 'text'
+type Kind = ShapeKind | 'text' | 'select'
 
-const KINDS: Kind[] = ['box', 'circle', 'arrow', 'line', 'text', 'redact']
+const KINDS: Kind[] = ['select', 'box', 'circle', 'arrow', 'line', 'text', 'redact']
 const KIND_LABELS: Record<Kind, string> = {
+  select: 'Seç',
   box: 'Kutu',
   circle: 'Çember',
   arrow: 'Ok',
@@ -234,6 +235,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
   function startDraw(e: PointerEvent<HTMLElement>) {
     if (e.button !== 0) return
     setSelected(null)
+    if (mode === 'select') return
     // tarayicinin varsayilan odak davranisi az sonra olusacak metin kutusunu
     // hemen blur edip siler; bunu engeller
     e.preventDefault()
@@ -378,6 +380,8 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
   const redactions = step.annotations.filter((a): a is Annotation & { kind: 'redact' } => a.kind === 'redact')
   const texts = step.annotations.filter((a): a is Annotation & { kind: 'text' } => a.kind === 'text')
   const hasContent = step.annotations.length > 0 || step.crop !== null
+  // sekiller yalnizca Sec aracinda tutulur; diger araclarda uzerlerine cizim yapilabilir
+  const interact = { pointerEvents: mode === 'select' ? 'auto' : 'none' } as const
 
   const previewBox = drag && drag.kind !== 'line' && drag.kind !== 'arrow' ? boxFromDrag(drag.start, drag.current) : null
   const previewLine = drag && (drag.kind === 'line' || drag.kind === 'arrow') ? drag : null
@@ -506,12 +510,12 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
       </div>
 
       <div className="px-4 pt-3">
-      <div className="flex flex-nowrap items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="inline-flex shrink-0 rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700">
           {KINDS.map((value) => (
             <button
               key={value}
-              className={`rounded px-2 py-1 text-sm font-medium transition-colors ${
+              className={`rounded px-1.5 py-1 text-sm font-medium transition-colors ${
                 mode === value
                   ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
@@ -523,7 +527,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
             </button>
           ))}
           <button
-            className={`rounded px-2 py-1 text-sm font-medium transition-colors ${
+            className={`rounded px-1.5 py-1 text-sm font-medium transition-colors ${
               mode === 'crop'
                 ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                 : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
@@ -535,12 +539,12 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
           </button>
         </div>
 
-        {mode !== 'redact' && mode !== 'crop' && (
-          <div className="flex shrink-0 gap-2">
+        {mode !== 'redact' && mode !== 'crop' && mode !== 'select' && (
+          <div className="flex shrink-0 gap-1.5">
             {COLOR_ORDER.map((value) => (
               <button
                 key={value}
-                className={`h-6 w-6 shrink-0 rounded-full ring-1 ring-inset ring-black/15 ring-offset-2 ring-offset-white transition-shadow dark:ring-white/20 dark:ring-offset-zinc-950 ${
+                className={`h-5 w-5 shrink-0 rounded-full ring-1 ring-inset ring-black/15 ring-offset-2 ring-offset-white transition-shadow dark:ring-white/20 dark:ring-offset-zinc-950 ${
                   color === value ? '!ring-2 !ring-red-600' : ''
                 }`}
                 style={{ backgroundColor: COLORS[value] }}
@@ -582,7 +586,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
       <div
         ref={surface}
         className="relative mx-4 mt-3 touch-none overflow-hidden rounded-lg bg-zinc-100 select-none dark:bg-zinc-900"
-        style={{ cursor: mode === 'text' ? 'text' : 'crosshair' }}
+        style={{ cursor: mode === 'text' ? 'text' : mode === 'select' ? 'default' : 'crosshair' }}
         onPointerDown={startDraw}
         onPointerMove={moveDraw}
         onPointerUp={finishDraw}
@@ -631,7 +635,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
           <button
             key={a.id}
             className="absolute cursor-pointer bg-black"
-            style={boxStyle(a.box)}
+            style={{ ...boxStyle(a.box), ...interact }}
             aria-label="Kapatmayı kaldır"
             title="Kaldırmak için tıklayın"
             onPointerDown={(e) => e.stopPropagation()}
@@ -643,7 +647,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
           const box = liveBox(a)
           const isSelected = selected === a.id
           return (
-            <div key={a.id} className="absolute" style={boxStyle(box)}>
+            <div key={a.id} className="absolute" style={{ ...boxStyle(box), ...interact }}>
               <button
                 className={`absolute inset-0 cursor-move border-[3px] ${a.kind === 'circle' ? 'rounded-full' : ''} ${
                   isSelected ? 'outline-2 outline-dashed outline-zinc-900 outline-offset-2 dark:outline-zinc-100' : ''
@@ -735,7 +739,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
           const isSelected = selected === a.id
           const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
           return (
-            <div key={a.id}>
+            <div key={a.id} style={interact}>
               <button
                 className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-full opacity-0"
                 style={{ left: percent(mid.x), top: percent(mid.y) }}
@@ -790,7 +794,7 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, canUn
               }}
             />
           ) : (
-            <div key={a.id}>
+            <div key={a.id} style={interact}>
               <button
                 className={`absolute -translate-y-1/2 cursor-move rounded px-1 text-left font-bold whitespace-nowrap ${
                   isSelected ? 'outline-2 outline-dashed outline-zinc-900 outline-offset-2 dark:outline-zinc-100' : ''

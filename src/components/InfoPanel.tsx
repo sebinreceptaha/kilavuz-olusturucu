@@ -54,7 +54,7 @@ export function InfoPanel({ onClose }: { onClose: () => void }) {
             <ol className="list-decimal space-y-1 pl-5">
               <li>Ekranınızı video olarak kaydedin (tarayıcınızın açabildiği her format olur).</li>
               <li>Videoyu yukarıdaki alana sürükleyin; tıklanan yerler kendiliğinden bulunur.</li>
-              <li>Her adıma başlık/açıklama yazın. Kutu, çember, ok, çizgi, metin ekleyin; şekle tıklayıp taşıyın, boyutlandırın ya da silin. Gerekirse gizleyin veya kırpın.</li>
+              <li>Her adıma başlık/açıklama yazın. Kutu, çember, ok, çizgi, metin ekleyin; "Seç" aracıyla şekle tıklayıp taşıyın, boyutlandırın ya da silin. Gerekirse gizleyin veya kırpın.</li>
               <li>Videodan elle de adım ekleyebilirsiniz; adımları sürükleyerek ya da oklarla sıralayın. Geri al / ileri al (Ctrl+Z) kullanılabilir.</li>
               <li>"Önizleme" ile PDF'i görün; "PDF indir" ya da "Tüm görselleri indir" (zip) ile çıktınızı alın.</li>
             </ol>
