@@ -24,7 +24,7 @@ self.onmessage = ({ data }: MessageEvent<DetectorRequest>) => {
     return
   }
   detector ??= createStepDetector(data.width, data.height)
-  const found = findCursor(toGray(data.full), data.fullWidth, data.fullHeight, cursor)
+  const found = findCursor(toGray(data.full), data.fullWidth, data.fullHeight, cursor, data.full)
   cursor = found ?? cursor
   const scale = data.width / data.fullWidth
   detector.push(toGray(data.rgba), data.time, found && { x: found.x * scale, y: found.y * scale })

@@ -34,3 +34,27 @@ test('imlec yoksa null', () => {
   expect(find(screen(245))).toBeNull()
   expect(find(screen(10))).toBeNull()
 })
+
+function neutralRgba(fill: number): Uint8ClampedArray {
+  const rgba = new Uint8ClampedArray(WIDTH * HEIGHT * 4)
+  for (let i = 0; i < WIDTH * HEIGHT; i++) {
+    rgba[i * 4] = fill
+    rgba[i * 4 + 1] = fill
+    rgba[i * 4 + 2] = fill
+    rgba[i * 4 + 3] = 255
+  }
+  return rgba
+}
+
+test('renkli (kirmizi) bir dolgu oku taklit etse bile elenir', () => {
+  const gray = screen(10, 37, 52)
+  const rgba = neutralRgba(10)
+  for (let i = 0; i < WIDTH * HEIGHT; i++) rgba[i * 4] = 220 // R yuksek, G ve B dusuk: doymus kirmizi
+  expect(findCursor(gray, WIDTH, HEIGHT, null, rgba)).toBeNull()
+})
+
+test('renk dogrulamasi gercek (notr) imleci engellemez', () => {
+  const gray = screen(10, 37, 52)
+  const rgba = neutralRgba(240)
+  expect(findCursor(gray, WIDTH, HEIGHT, null, rgba)).toEqual({ x: 37, y: 52 })
+})
