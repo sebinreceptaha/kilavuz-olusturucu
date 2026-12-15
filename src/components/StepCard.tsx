@@ -29,10 +29,34 @@ const KIND_LABELS: Record<Kind, string> = {
   redact: 'Gizle',
   crop: 'Kırp',
 }
-const COLOR_ORDER: AnnotationColor[] = ['red', 'yellow', 'green', 'blue', 'black']
-const COLOR_LABELS: Record<AnnotationColor, string> = { red: 'Kırmızı', yellow: 'Sarı', green: 'Yeşil', blue: 'Mavi', black: 'Siyah' }
+const COLOR_ORDER: AnnotationColor[] = ['red', 'yellow', 'green', 'blue', 'black', 'white']
+const COLOR_LABELS: Record<AnnotationColor, string> = {
+  red: 'Kırmızı',
+  yellow: 'Sarı',
+  green: 'Yeşil',
+  blue: 'Mavi',
+  black: 'Siyah',
+  white: 'Beyaz',
+}
 const DEFAULT_SIZE = { width: 0.08, height: 0.06 }
 const MIN_DRAG = 0.01
+
+const ARROWHEAD_LENGTH = 0.035
+const ARROWHEAD_ANGLE = Math.PI / 7
+
+// editordeki onizleme icin: gercek ok basi tek bir birim-kare SVG'de dogru
+// acilarla cizilemez (preserveAspectRatio="none" x/y'yi farkli olcekler),
+// bu yuzden iki ayri cizgi olarak cizilir - PDF ciktisinda gercek piksel
+// uzayinda dolgu ucgen olarak cizilir (canvasAnnotator.ts)
+function arrowheadWings(start: Point, end: Point) {
+  const angle = Math.atan2(end.y - start.y, end.x - start.x)
+  return [angle - ARROWHEAD_ANGLE, angle + ARROWHEAD_ANGLE].map((wingAngle) => ({
+    x1: end.x,
+    y1: end.y,
+    x2: end.x - ARROWHEAD_LENGTH * Math.cos(wingAngle),
+    y2: end.y - ARROWHEAD_LENGTH * Math.sin(wingAngle),
+  }))
+}
 
 const percent = (value: number) => `${value * 100}%`
 const boxStyle = (box: Box) => ({ left: percent(box.x), top: percent(box.y), width: percent(box.width), height: percent(box.height) })
@@ -64,6 +88,21 @@ function TrashIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M5 7h14M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m2 0-.7 12.1a2 2 0 0 1-2 1.9H8.7a2 2 0 0 1-2-1.9L6 7"
+      />
+    </svg>
+  )
+}
+
+function DownloadIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"
       />
     </svg>
   )
@@ -102,6 +141,17 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
   const [drag, setDrag] = useState<Drag | null>(null)
   const [handleDrag, setHandleDrag] = useState<HandleDrag | null>(null)
   const [editingText, setEditingText] = useState<{ id: string; value: string } | null>(null)
+  const [downloading, setDownloading] = useState(false)
+
+  async function handleDownload() {
+    setDownloading(true)
+    try {
+      const { downloadStepImage } = await import('../core/imageExport')
+      await downloadStepImage(step, index)
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   function addAnnotation(annotation: Annotation) {
     onChange({ annotations: [...step.annotations, annotation] })
@@ -113,6 +163,9 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
 
   function startDraw(e: PointerEvent<HTMLElement>) {
     if (e.button !== 0) return
+    // tarayicinin varsayilan odak davranisi az sonra olusacak metin kutusunu
+    // hemen blur edip siler; bunu engeller
+    e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
     const start = pointIn(e)
     if (mode === 'text') {
@@ -207,6 +260,15 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
         </div>
 
         <div className="flex shrink-0 gap-0.5">
+          <button
+            className={iconButton}
+            disabled={downloading}
+            onClick={handleDownload}
+            aria-label="Görseli indir"
+            title="Bu adımın görselini indir"
+          >
+            <DownloadIcon />
+          </button>
           <button className={iconButton} disabled={index === 0} onClick={() => onMove(-1)} aria-label="Yukarı taşı" title="Yukarı taşı">
             <ArrowIcon direction="up" />
           </button>
@@ -260,12 +322,12 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
         </div>
 
         {mode !== 'redact' && mode !== 'crop' && (
-          <div className="flex gap-1">
+          <div className="flex gap-2">
             {COLOR_ORDER.map((value) => (
               <button
                 key={value}
-                className={`h-6 w-6 rounded-full ring-offset-2 ring-offset-white transition-shadow dark:ring-offset-zinc-950 ${
-                  color === value ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''
+                className={`h-6 w-6 rounded-full ring-1 ring-inset ring-black/15 ring-offset-2 ring-offset-white transition-shadow dark:ring-white/20 dark:ring-offset-zinc-950 ${
+                  color === value ? '!ring-2 !ring-red-600' : ''
                 }`}
                 style={{ backgroundColor: COLORS[value] }}
                 aria-label={COLOR_LABELS[value]}
@@ -396,14 +458,30 @@ export function StepCard({ step, index, count, onChange, onMove, onDelete, onDra
             onClick={() => removeAnnotation(a.id)}
           />
         ))}
-        {lines.map((a) =>
-          a.kind === 'arrow' ? (
-            <span
-              key={`tip-${a.id}`}
-              className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
-              style={{ left: percent(a.end.x), top: percent(a.end.y), backgroundColor: COLORS[a.color] }}
-            />
-          ) : null,
+        {lines.some((a) => a.kind === 'arrow') && (
+          <svg
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            viewBox="0 0 1 1"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {lines
+              .filter((a) => a.kind === 'arrow')
+              .flatMap((a) => arrowheadWings(a.start, a.end).map((wing, i) => ({ ...wing, key: `${a.id}-${i}`, color: a.color })))
+              .map((wing) => (
+                <line
+                  key={wing.key}
+                  x1={wing.x1}
+                  y1={wing.y1}
+                  x2={wing.x2}
+                  y2={wing.y2}
+                  stroke={COLORS[wing.color]}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+          </svg>
         )}
 
         {texts.map((a) =>

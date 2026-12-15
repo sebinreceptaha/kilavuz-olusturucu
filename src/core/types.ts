@@ -7,7 +7,7 @@ export interface Box {
 
 export type Point = { x: number; y: number }
 
-export type AnnotationColor = 'red' | 'yellow' | 'green' | 'blue' | 'black'
+export type AnnotationColor = 'red' | 'yellow' | 'green' | 'blue' | 'black' | 'white'
 
 export type Annotation =
   | { id: string; kind: 'box' | 'circle'; color: AnnotationColor; box: Box }

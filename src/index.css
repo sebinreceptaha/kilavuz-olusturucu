@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Mono taşıyor: adım plakaları, zaman damgaları, sayaçlar — ekran kaydının
    kendi teknik dilini (koordinat, zaman, kare) yansıtır. Plex Sans gövde
    metninde Türkçe karakterleri düzgün basar. */

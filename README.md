@@ -11,6 +11,7 @@ Video hiçbir sunucuya gönderilmez, tüm işlem tarayıcıda yapılır. Üyelik
 - Windows fare okunu tanıyıp tıklanan yeri işaretler
 - Şekil araçları: kutu, çember, ok, çizgi, metin — 5 renkten seçilir
 - Kırpma: görüntünün istenmeyen kenarları atılır, tutamaçla ayarlanır
+- Her adımın görselini tek tek, ya da tümünü zip olarak indirme
 - Hassas bilgiyi düz siyah kutuyla kapatma (çıktıda altındaki pikseller bulunmaz)
 - Editör: başlık ve açıklama, sürükleyerek ya da yukarı/aşağı ile sıralama, silme,
   videodan elle adım ekleme, geri al / ileri al (Ctrl+Z)

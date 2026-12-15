@@ -6,6 +6,7 @@ export const COLORS: Record<AnnotationColor, string> = {
   green: '#16a34a',
   blue: '#2563eb',
   black: '#000000',
+  white: '#ffffff',
 }
 
 function drawArrowhead(context: CanvasRenderingContext2D, from: { x: number; y: number }, to: { x: number; y: number }, size: number) {

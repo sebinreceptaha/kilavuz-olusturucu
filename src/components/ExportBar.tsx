@@ -32,6 +32,7 @@ async function download(title: string, steps: GuideStep[]) {
 export function ExportBar({ steps }: { steps: GuideStep[] }) {
   const [title, setTitle] = useState('')
   const [busy, setBusy] = useState(false)
+  const [imagesBusy, setImagesBusy] = useState(false)
   const [error, setError] = useState('')
 
   async function handleClick() {
@@ -43,6 +44,19 @@ export function ExportBar({ steps }: { steps: GuideStep[] }) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function handleImagesClick() {
+    setImagesBusy(true)
+    setError('')
+    try {
+      const { downloadAllImages } = await import('../core/imageExport')
+      await downloadAllImages(steps)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setImagesBusy(false)
     }
   }
 
@@ -60,6 +74,13 @@ export function ExportBar({ steps }: { steps: GuideStep[] }) {
         onClick={handleClick}
       >
         {busy ? 'Hazırlanıyor…' : 'PDF indir'}
+      </button>
+      <button
+        className="rounded-md border border-zinc-300 px-4 py-2 font-medium text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+        disabled={imagesBusy || steps.length === 0}
+        onClick={handleImagesClick}
+      >
+        {imagesBusy ? 'Hazırlanıyor…' : 'Tüm görselleri indir'}
       </button>
       {error && <p className="w-full text-red-600 dark:text-red-400">{error}</p>}
     </div>
