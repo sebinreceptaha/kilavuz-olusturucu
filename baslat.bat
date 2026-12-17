@@ -1,4 +1,4 @@
 @echo off
-title Kilavuz Olusturucu
+title Stepwise
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0baslat.ps1"
 if errorlevel 1 pause

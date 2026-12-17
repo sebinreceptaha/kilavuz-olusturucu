@@ -29,7 +29,7 @@ export function InfoPanel({ onClose }: { onClose: () => void }) {
         <div className="mb-5 flex items-start justify-between">
           <h2 className="flex items-center gap-2 font-mono text-lg font-bold tracking-tight">
             <span className="inline-block h-2.5 w-2.5 rounded-sm bg-red-600" aria-hidden="true" />
-            Kılavuz Oluşturucu
+            Stepwise
           </h2>
           <button
             className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"

@@ -150,7 +150,7 @@ export default function App() {
           <div>
             <h1 className="flex items-center gap-2 font-mono text-2xl font-bold tracking-tight">
               <span className="inline-block h-3 w-3 rounded-sm bg-red-600" aria-hidden="true" />
-              Kılavuz Oluşturucu
+              Stepwise
             </h1>
             <p className="mt-2 max-w-prose text-zinc-600 dark:text-zinc-400">
               Ekran kaydından adım adım kılavuz üretir.

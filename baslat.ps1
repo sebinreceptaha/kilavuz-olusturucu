@@ -4,7 +4,7 @@ Set-Location $PSScriptRoot
 $port = 5317
 $url = "http://localhost:$port"
 # Ayri tarayici profili: sadece bu uygulamanin penceresi kapatilir, diger sekmelere dokunulmaz
-$profileDir = Join-Path $env:TEMP 'kilavuz-olusturucu-tarayici'
+$profileDir = Join-Path $env:TEMP 'stepwise-tarayici'
 
 $all = @{}
 Get-CimInstance Win32_Process | ForEach-Object { $all[[int]$_.ProcessId] = $_ }
