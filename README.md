@@ -5,8 +5,6 @@ Hemen kullanın: https://sebinreceptaha.github.io/stepwise/
 Ekran kaydından adım adım resimli kullanım kılavuzu (PDF) üreten web aracı.
 Video hiçbir sunucuya gönderilmez, tüm işlem tarayıcıda yapılır. Üyelik yoktur.
 
-*In short: turns a screen recording into an illustrated step-by-step PDF guide, entirely in the browser.*
-
 ## Özellikler
 
 - MP4 / WebM ekran kaydından adımları bulur
