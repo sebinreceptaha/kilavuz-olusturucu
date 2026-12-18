@@ -5,8 +5,6 @@ Hemen kullanın: https://sebinreceptaha.github.io/stepwise/
 Ekran kaydından adım adım resimli kullanım kılavuzu (PDF) üreten web aracı.
 Video hiçbir sunucuya gönderilmez, tüm işlem tarayıcıda yapılır. Üyelik yoktur.
 
-*In short: turns a screen recording into an illustrated step-by-step PDF guide, entirely in the browser.*
-
 ## Özellikler
 
 - MP4 / WebM ekran kaydından adımları bulur
@@ -72,16 +70,6 @@ flowchart LR
 - Düzenlemeler yalnızca aynı video dosyası (ad, boyut, değiştirme tarihi) tekrar
   bırakıldığında geri gelir; farklı bir video ya da dışa aktarılmış PDF'ten geri
   yükleme yoktur.
-
-## Doğruluk
-
-Eşikler şimdiye kadar **tek bir kayıt** üzerinde ayarlandı (38 sn, 1286x978, Windows 11):
-tekrarlanabilir biçimde 14 adım üretiyor, yaklaşık 8-9'unda kutu doğru yerdeydi. Farklı bilgisayar ve ölçeklerde henüz ölçülmedi.
-
-Önceden aynı video art arda verildiğinde 13-16 arasında değişen sayıda adım çıkıyordu:
-sebebi, kare yakalamanın bazen videodaki bir önceki kareyi almasıydı. `frameExtractor.ts`
-artık gerçek karenin çizilmeye hazır olduğu anı (`requestVideoFrameCallback`) bekliyor;
-bu haliyle aynı video 3 denemede birebir aynı kareleri veriyor.
 
 ## Yol haritası
 
