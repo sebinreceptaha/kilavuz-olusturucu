@@ -1,5 +1,7 @@
 # Stepwise
 
+Hemen kullanın: https://sebinreceptaha.github.io/stepwise/
+
 Ekran kaydından adım adım resimli kullanım kılavuzu (PDF) üreten web aracı.
 Video hiçbir sunucuya gönderilmez, tüm işlem tarayıcıda yapılır. Üyelik yoktur.
 
