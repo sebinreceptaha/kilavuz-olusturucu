@@ -31,7 +31,7 @@ foreach ($server in $servers) {
     while ($true) {
         $parent = $all[[int]$top.ParentProcessId]
         if (-not $parent -or $own[[int]$parent.ProcessId]) { break }
-        $isLauncher = $parent.Name -in 'cmd.exe', 'node.exe' -or $parent.CommandLine -like '*baslat.ps1*'
+        $isLauncher = $parent.Name -in 'cmd.exe', 'node.exe' -or $parent.CommandLine -like '*start.ps1*'
         if (-not $isLauncher) { break }
         $top = $parent
     }

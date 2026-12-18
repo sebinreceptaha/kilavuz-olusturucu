@@ -28,7 +28,7 @@ npm install
 npm run dev
 ```
 
-Windows: `baslat.bat` dosyasına çift tıklayın.
+Windows: `start.bat` dosyasına çift tıklayın.
 
 ```
 npm test
